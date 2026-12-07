@@ -1,0 +1,153 @@
+name: Release (signed APK)
+
+# Triggered by pushing a version tag, e.g.  git tag v1.0.1 && git push origin v1.0.1
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write  # create the GitHub Release and commit website release metadata
+  actions: write   # trigger the website deployment workflow
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check tag, version and configuration
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag must be vMAJOR.MINOR.PATCH"; exit 1; }
+          FILE_VERSION=$(grep '^VERSION_NAME=' android/version.properties | cut -d= -f2 | tr -d '[:space:]')
+          [ "$VERSION" = "$FILE_VERSION" ] || { echo "::error::Tag $TAG does not match android/version.properties ($FILE_VERSION)"; exit 1; }
+          IFS=. read -r MA MI PA <<< "$VERSION"
+          CODE=$((MA*1000000 + MI*1000 + PA))
+          [ -f "android/release-notes/$VERSION.json" ] || { echo "::error::Missing android/release-notes/$VERSION.json"; exit 1; }
+          [[ "$RELEASE_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Repository variable RELEASE_CERT_SHA256 must be 64 lowercase hex chars"; exit 1; }
+          case "$BACKEND_URL" in https://*) ;; "") echo "::warning::BACKEND_URL not set: social challenges will be disabled in this build";; *) echo "::error::BACKEND_URL must be https"; exit 1;; esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Restore signing key and verify it is the pinned release key
+        env:
+          HABITZ_KEYSTORE_BASE64: ${{ secrets.HABITZ_KEYSTORE_BASE64 }}
+          HABITZ_KEYSTORE_PASSWORD: ${{ secrets.HABITZ_KEYSTORE_PASSWORD }}
+          HABITZ_KEY_ALIAS: ${{ secrets.HABITZ_KEY_ALIAS }}
+        run: |
+          for v in HABITZ_KEYSTORE_BASE64 HABITZ_KEYSTORE_PASSWORD HABITZ_KEY_ALIAS; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v is not set (see docs/ANDROID_RELEASE.md)"; exit 1; }
+          done
+          umask 077
+          echo "$HABITZ_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          KEY_CERT=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env HABITZ_KEYSTORE_PASSWORD -alias "$HABITZ_KEY_ALIAS" \
+            | grep -m1 'SHA256:' | sed 's/.*SHA256: //' | tr -d ':[:space:]' | tr 'A-F' 'a-f')
+          [ "$KEY_CERT" = "$RELEASE_CERT_SHA256" ] || { echo "::error::Keystore certificate does not match RELEASE_CERT_SHA256 — refusing to sign with a different key"; exit 1; }
+          echo "Signing key matches the pinned certificate."
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          HABITZ_KEYSTORE_PASSWORD: ${{ secrets.HABITZ_KEYSTORE_PASSWORD }}
+          HABITZ_KEY_ALIAS: ${{ secrets.HABITZ_KEY_ALIAS }}
+          HABITZ_KEY_PASSWORD: ${{ secrets.HABITZ_KEY_PASSWORD }}
+        run: |
+          export HABITZ_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          ./gradlew --no-daemon :app:assembleRelease \
+            -Phabitz.githubRepo="$REPO" \
+            -Phabitz.releaseCertSha256="$RELEASE_CERT_SHA256" \
+            -Phabitz.socialApiBaseUrl="$BACKEND_URL"
+
+      - name: Verify APK signature, package and version
+        id: apk
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "::error::Release APK missing (signing not configured?)"; exit 1; }
+          "$BT/apksigner" verify --min-sdk-version 28 --print-certs "$APK" | tee /tmp/certs.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')
+          [ "$CERT" = "$RELEASE_CERT_SHA256" ] || { echo "::error::APK signer $CERT != pinned $RELEASE_CERT_SHA256"; exit 1; }
+          [ "$(grep -c 'certificate SHA-256 digest' /tmp/certs.txt)" = "1" ] || { echo "::error::Unexpected number of signers"; exit 1; }
+          "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt
+          grep -q "^package: name='com.habitztrackz.app' versionCode='${{ steps.version.outputs.code }}' versionName='${{ steps.version.outputs.version }}'" /tmp/badging.txt \
+            || { echo "::error::Package name/version mismatch"; head -1 /tmp/badging.txt; exit 1; }
+          if grep -q "application-debuggable" /tmp/badging.txt; then echo "::error::Release APK is debuggable"; exit 1; fi
+          mkdir -p dist
+          cp "$APK" "dist/HabitzTrackz-v${{ steps.version.outputs.version }}.apk"
+
+      - name: Generate checksum, update manifest and release notes
+        run: |
+          curl -fsSL "https://github.com/$REPO/releases/latest/download/update-manifest.json" -o /tmp/previous-manifest.json \
+            || echo "No previous release manifest (first release)."
+          PREV_ARG=""; [ -s /tmp/previous-manifest.json ] && PREV_ARG="--previous-manifest /tmp/previous-manifest.json"
+          python .github/scripts/release_metadata.py \
+            --version "${{ steps.version.outputs.version }}" --version-code "${{ steps.version.outputs.code }}" \
+            --apk "dist/HabitzTrackz-v${{ steps.version.outputs.version }}.apk" --repo "$REPO" \
+            --cert-sha256 "$RELEASE_CERT_SHA256" --notes "android/release-notes/${{ steps.version.outputs.version }}.json" \
+            $PREV_ARG --out-dir dist
+          ls -la dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          gh release create "v$V" \
+            "dist/HabitzTrackz-v$V.apk" "dist/HabitzTrackz-v$V.apk.sha256" "dist/update-manifest.json" \
+            --title "HabitzTrackz v$V" --notes-file dist/release-body.md --latest --verify-tag
+
+      - name: Verify the published release
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          sleep 5
+          curl -fsSL "https://github.com/$REPO/releases/latest/download/update-manifest.json" -o /tmp/live.json
+          python -c "import json,sys; m=json.load(open('/tmp/live.json')); assert m['latest']['version_name']=='$V', m['latest']['version_name']; print('Live manifest OK')"
+          curl -fsSL "https://github.com/$REPO/releases/download/v$V/HabitzTrackz-v$V.apk" -o /tmp/live.apk
+          echo "$(python -c "import json; print(json.load(open('/tmp/live.json'))['latest']['sha256'])")  /tmp/live.apk" | sha256sum -c -
+
+      - name: Publish release metadata to the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B website-release origin/main
+          mkdir -p website/public
+          cp dist/releases.json website/public/releases.json
+          git add website/public/releases.json
+          git commit -m "website: publish release metadata for v${{ steps.version.outputs.version }}" || echo "No change"
+          git push origin website-release:main
+          gh workflow run website.yml --ref main
+
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

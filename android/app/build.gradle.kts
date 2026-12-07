@@ -80,7 +80,7 @@ android {
                 storePassword = System.getenv("HABITZ_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("HABITZ_KEY_ALIAS")
                 keyPassword = System.getenv("HABITZ_KEY_PASSWORD")
-                enableV1Signing = true // Android 9 still verifies v2/v3; v1 kept for older tooling
+                enableV1Signing = false // minSdk 28: v1 (JAR) signing is unnecessary; Android 9+ verifies v2/v3
                 enableV2Signing = true
                 enableV3Signing = true
             }
