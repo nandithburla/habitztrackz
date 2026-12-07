@@ -1,0 +1,89 @@
+name: Website CI/CD
+
+# Single deployment pipeline: Vercel's own Git auto-deploy is disabled in website/vercel.json
+# ("git.deploymentEnabled": false), so only this workflow deploys — after checks pass.
+on:
+  pull_request:
+    paths: ["website/**", ".github/workflows/website.yml"]
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Lint, validate, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Validate production bundle
+        run: npm run validate
+
+  deploy:
+    name: Deploy to Vercel (production)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: website-deploy
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # always deploy the newest main (includes release metadata committed by the release workflow)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Vercel secrets
+        run: |
+          for v in VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_TOKEN; do
+            [ -n "${!v}" ] || { echo "::error::$v secret is not set (see docs/GITHUB_ACTIONS.md)"; exit 1; }
+          done
+      - run: npm install --global vercel@latest
+      - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Deploy
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
+      - name: Verify production site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          test -n "$SITE_URL" || { echo "::error::Repository variable SITE_URL is not set."; exit 1; }
+          sleep 10
+          for path in / /about /features /screenshots /download /release-notes /contact /privacy /terms /releases.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$path")
+            echo "$path -> $code"; test "$code" = "200"
+          done
+          curl -fsS "$SITE_URL/" | grep -q "HabitzTrackz"
+          curl -fsSI "$SITE_URL/" | grep -qi "strict-transport-security"
