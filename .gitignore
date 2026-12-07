@@ -1,0 +1,32 @@
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+*.iml
+.idea/
+# Signing material — NEVER commit
+*.jks
+*.keystore
+keystore.properties
+signing/
+# Python
+backend/.venv/
+backend/.pytest_cache/
+**/__pycache__/
+*.pyc
+backend/*.db
+backend/.env
+# Website
+website/node_modules/
+website/dist/
+website/.vercel/
+# Env / secrets
+.env
+.env.*
+!.env.example
+# OS
+.DS_Store
+Thumbs.db

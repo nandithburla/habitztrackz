@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: habitz
+      POSTGRES_PASSWORD: habitz_dev_password
+      POSTGRES_DB: habitztrackz
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://habitz:habitz_dev_password@postgres:5432/habitztrackz
+      LATEST_VERSION_CODE: "1"
+      LATEST_VERSION_NAME: "1.0.0"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HabitzTrackz</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_insights">Insights</string>
+    <string name="nav_journal">Journal</string>
+    <string name="nav_compete">Compete</string>
+
+    <string name="widget_small_name">HabitzTrackz Compact</string>
+    <string name="widget_small_desc">Today\'s habit ring, top streak, and quick completion.</string>
+    <string name="widget_large_name">HabitzTrackz Daily List</string>
+    <string name="widget_large_desc">Interactive checklist of today\'s habits with quick progress controls.</string>
+    <string name="widget_locked_title">HabitzTrackz Locked</string>
+    <string name="widget_locked_subtitle">Unlock app to view your habits</string>
+
+    <string name="notification_channel_reminders_name">Habit Reminders</string>
+    <string name="notification_channel_reminders_desc">Scheduled habit reminder notifications</string>
+    <string name="notification_channel_alarms_name">Habit Alarms</string>
+    <string name="notification_channel_alarms_desc">High-priority alarm-style habit reminders</string>
+    <string name="notification_channel_achievements_name">Achievements</string>
+    <string name="notification_channel_achievements_desc">Milestone and streak achievement unlocks</string>
+    <string name="notification_private_placeholder">Habit reminder due</string>
+
+    <string name="action_complete">Complete</string>
+    <string name="action_add_progress">+ Progress</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="biometric_title">Unlock HabitzTrackz</string>
+    <string name="biometric_subtitle">Verify your identity to access your private habit data</string>
+    <string name="offline_first_badge">100% Offline-First · Local Only</string>
+</resources>
