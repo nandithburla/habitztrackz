@@ -3,6 +3,7 @@ package com.habitztrackz.app.data.local.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.habitztrackz.app.data.local.dao.AchievementDao
 import com.habitztrackz.app.data.local.dao.DashboardLayoutDao
 import com.habitztrackz.app.data.local.dao.HabitDao
@@ -37,7 +38,7 @@ import com.habitztrackz.app.data.local.entity.SocialChallengeCacheEntity
         SocialChallengeCacheEntity::class,
         DashboardLayoutConfigEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class HabitzDatabase : RoomDatabase() {
@@ -59,6 +60,22 @@ abstract class HabitzDatabase : RoomDatabase() {
          * All future schema upgrades (e.g. V1.0 -> V1.1) MUST add explicit Migrations here.
          * Never use fallbackToDestructiveMigration() in production so user data is always preserved.
          */
-        val ALL_MIGRATIONS: Array<Migration> = emptyArray()
+        /**
+         * V1 → V2: social challenges now use per-challenge participant credentials.
+         * Adds columns for the participant ID, membership status and last submitted day.
+         * Cached rows from the V1 social API carry no usable credential (that API was never deployed
+         * publicly), so only that disposable server-mirror cache is cleared. Personal data — habits,
+         * records, schedules, reminders, journal, achievements, personal challenges — is untouched.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE social_challenges_cache ADD COLUMN myParticipantId TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE social_challenges_cache ADD COLUMN membershipStatus TEXT NOT NULL DEFAULT 'APPROVED'")
+                db.execSQL("ALTER TABLE social_challenges_cache ADD COLUMN lastSubmittedDayIso TEXT DEFAULT NULL")
+                db.execSQL("DELETE FROM social_challenges_cache")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
     }
 }

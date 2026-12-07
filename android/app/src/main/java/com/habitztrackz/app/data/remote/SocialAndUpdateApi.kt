@@ -2,14 +2,21 @@ package com.habitztrackz.app.data.remote
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
-import retrofit2.http.PUT
 import retrofit2.http.Path
-import retrofit2.http.Url
+
+/*
+ * Social challenge API (backend/app/routers/challenges.py).
+ * Privacy: the only data ever sent is a challenge title/description, dates, a chosen display name and
+ * a numeric progress percentage. Habit names, history, notes, journals and photos are never sent.
+ */
+
+const val PARTICIPANT_TOKEN_HEADER = "X-Participant-Token"
 
 @Serializable
 data class CreateSocialChallengeRequest(
@@ -17,29 +24,38 @@ data class CreateSocialChallengeRequest(
     val description: String = "",
     @SerialName("start_date") val startDate: String,
     @SerialName("end_date") val endDate: String,
-    @SerialName("creator_participant_id") val creatorParticipantId: String,
-    @SerialName("creator_display_name") val creatorDisplayName: String
+    @SerialName("display_name") val displayName: String
 )
 
 @Serializable
-data class CreateSocialChallengeResponse(
-    val id: String,
+data class InviteCodeBody(@SerialName("invite_code") val inviteCode: String)
+
+@Serializable
+data class JoinChallengeBody(
     @SerialName("invite_code") val inviteCode: String,
-    @SerialName("creator_token") val creatorToken: String,
-    val title: String,
-    val description: String,
-    val status: String,
-    @SerialName("start_date") val startDate: String,
-    @SerialName("end_date") val endDate: String
+    @SerialName("display_name") val displayName: String
 )
+
+@Serializable
+data class JoinRequestDecisionBody(val approve: Boolean)
+
+@Serializable
+data class SubmitProgressBody(
+    val day: String,
+    @SerialName("progress_percent") val progressPercent: Double
+)
+
+@Serializable
+data class TransferCreatorBody(@SerialName("new_creator_participant_id") val newCreatorParticipantId: String)
 
 @Serializable
 data class SocialParticipantDto(
     @SerialName("participant_id") val participantId: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("progress_percent") val progressPercent: Double,
+    val rank: Int = 0,
     @SerialName("is_creator") val isCreator: Boolean = false,
-    @SerialName("updated_at") val updatedAt: String = ""
+    @SerialName("last_progress_day") val lastProgressDay: String? = null
 )
 
 @Serializable
@@ -51,66 +67,68 @@ data class SocialJoinRequestDto(
 )
 
 @Serializable
+data class ViewerDto(
+    @SerialName("participant_id") val participantId: String,
+    val role: String,
+    @SerialName("last_progress_day") val lastProgressDay: String? = null
+)
+
+@Serializable
 data class SocialChallengeDetailDto(
     val id: String,
-    @SerialName("invite_code") val inviteCode: String,
     val title: String,
-    val description: String,
+    val description: String = "",
     val status: String,
     @SerialName("start_date") val startDate: String,
     @SerialName("end_date") val endDate: String,
+    @SerialName("results_available_until") val resultsAvailableUntil: String? = null,
+    val viewer: ViewerDto? = null,
     val participants: List<SocialParticipantDto> = emptyList(),
     @SerialName("pending_join_requests") val pendingJoinRequests: List<SocialJoinRequestDto> = emptyList()
 )
 
 @Serializable
-data class SubmitJoinRequestBody(
+data class SocialChallengePreviewDto(
+    val id: String,
+    val title: String,
+    val description: String = "",
+    val status: String,
+    @SerialName("start_date") val startDate: String,
+    @SerialName("end_date") val endDate: String,
+    @SerialName("participant_count") val participantCount: Int = 0
+)
+
+@Serializable
+data class CredentialResponseDto(
+    @SerialName("challenge_id") val challengeId: String,
+    @SerialName("invite_code") val inviteCode: String? = null,
     @SerialName("participant_id") val participantId: String,
-    @SerialName("display_name") val displayName: String
-)
-
-@Serializable
-data class JoinRequestDecisionBody(
-    val approve: Boolean
-)
-
-@Serializable
-data class UpdateProgressBody(
-    @SerialName("participant_id") val participantId: String,
-    @SerialName("progress_percent") val progressPercent: Double
-)
-
-@Serializable
-data class AppUpdateReleaseDto(
-    @SerialName("version_code") val versionCode: Int,
-    @SerialName("version_name") val versionName: String,
-    @SerialName("release_notes") val releaseNotes: String,
-    @SerialName("apk_url") val apkUrl: String,
-    @SerialName("apk_size_bytes") val apkSizeBytes: Long = 0L,
-    val sha256: String,
-    @SerialName("signing_cert_sha256") val signingCertSha256: String = "",
-    @SerialName("min_sdk") val minSdk: Int = 28,
-    @SerialName("published_at") val publishedAt: String = ""
+    @SerialName("participant_token") val participantToken: String,
+    @SerialName("request_id") val requestId: String? = null,
+    val challenge: SocialChallengeDetailDto
 )
 
 interface SocialChallengeApi {
     @POST("api/v1/challenges")
-    suspend fun createChallenge(@Body body: CreateSocialChallengeRequest): CreateSocialChallengeResponse
+    suspend fun createChallenge(@Body body: CreateSocialChallengeRequest): CredentialResponseDto
 
-    @GET("api/v1/challenges/by-code/{inviteCode}")
-    suspend fun previewByInviteCode(@Path("inviteCode") inviteCode: String): SocialChallengeDetailDto
+    @POST("api/v1/challenges/preview")
+    suspend fun preview(@Body body: InviteCodeBody): SocialChallengePreviewDto
 
-    @POST("api/v1/challenges/{challengeId}/join-requests")
-    suspend fun submitJoinRequest(
+    @POST("api/v1/challenges/join")
+    suspend fun join(@Body body: JoinChallengeBody): CredentialResponseDto
+
+    @GET("api/v1/challenges/{challengeId}")
+    suspend fun getChallengeDetail(
         @Path("challengeId") challengeId: String,
-        @Body body: SubmitJoinRequestBody
-    ): SocialJoinRequestDto
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String
+    ): SocialChallengeDetailDto
 
     @POST("api/v1/challenges/{challengeId}/join-requests/{requestId}/decision")
     suspend fun decideJoinRequest(
         @Path("challengeId") challengeId: String,
         @Path("requestId") requestId: String,
-        @Header("X-Creator-Token") creatorToken: String,
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String,
         @Body body: JoinRequestDecisionBody
     ): SocialChallengeDetailDto
 
@@ -118,30 +136,26 @@ interface SocialChallengeApi {
     suspend fun removeParticipant(
         @Path("challengeId") challengeId: String,
         @Path("participantId") participantId: String,
-        @Header("X-Creator-Token") creatorToken: String? = null,
-        @Header("X-Participant-Id") requesterParticipantId: String? = null
-    )
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String
+    ): Response<Unit>
 
-    @PUT("api/v1/challenges/{challengeId}/progress")
-    suspend fun updateProgress(
+    @POST("api/v1/challenges/{challengeId}/progress")
+    suspend fun submitProgress(
         @Path("challengeId") challengeId: String,
-        @Body body: UpdateProgressBody
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String,
+        @Body body: SubmitProgressBody
     ): SocialChallengeDetailDto
 
-    @GET("api/v1/challenges/{challengeId}")
-    suspend fun getChallengeDetail(
+    @POST("api/v1/challenges/{challengeId}/transfer-creator")
+    suspend fun transferCreator(
         @Path("challengeId") challengeId: String,
-        @Header("X-Creator-Token") creatorToken: String? = null
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String,
+        @Body body: TransferCreatorBody
     ): SocialChallengeDetailDto
 
     @POST("api/v1/challenges/{challengeId}/terminate")
     suspend fun terminateEarly(
         @Path("challengeId") challengeId: String,
-        @Header("X-Creator-Token") creatorToken: String
+        @Header(PARTICIPANT_TOKEN_HEADER) token: String
     ): SocialChallengeDetailDto
-}
-
-interface AppUpdateApi {
-    @GET
-    suspend fun fetchLatestRelease(@Url url: String): AppUpdateReleaseDto
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import com.habitztrackz.app.BuildConfig
 import com.habitztrackz.app.data.local.db.HabitzDatabase
-import com.habitztrackz.app.data.remote.AppUpdateApi
 import com.habitztrackz.app.data.remote.SocialChallengeApi
 import dagger.Module
 import dagger.Provides
@@ -53,8 +52,10 @@ object AppModules {
             .writeTimeout(20, TimeUnit.SECONDS)
 
         if (BuildConfig.DEBUG) {
+            // BASIC logs method + URL only (no headers, so participant tokens are never logged). Debug builds only.
             val logging = HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC
+                redactHeader(com.habitztrackz.app.data.remote.PARTICIPANT_TOKEN_HEADER)
             }
             builder.addInterceptor(logging)
         }
@@ -66,7 +67,9 @@ object AppModules {
     fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit {
         val contentType = "application/json".toMediaType()
         return Retrofit.Builder()
-            .baseUrl(BuildConfig.SOCIAL_API_BASE_URL)
+            // When no server is configured the repository refuses calls before any request is made;
+            // the reserved ".invalid" host guarantees nothing could ever be sent anyway.
+            .baseUrl(BuildConfig.SOCIAL_API_BASE_URL.ifBlank { "https://social-api-not-configured.invalid/" })
             .client(okHttpClient)
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()
@@ -76,9 +79,4 @@ object AppModules {
     @Singleton
     fun provideSocialChallengeApi(retrofit: Retrofit): SocialChallengeApi =
         retrofit.create(SocialChallengeApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideAppUpdateApi(retrofit: Retrofit): AppUpdateApi =
-        retrofit.create(AppUpdateApi::class.java)
 }

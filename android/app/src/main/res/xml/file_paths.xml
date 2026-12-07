@@ -3,5 +3,4 @@
     <files-path name="backups" path="backups/" />
     <files-path name="exports" path="exports/" />
     <files-path name="journal_photos" path="journal_photos/" />
-    <cache-path name="apk_updates" path="apk_updates/" />
 </paths>

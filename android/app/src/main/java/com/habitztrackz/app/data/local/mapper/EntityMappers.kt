@@ -28,6 +28,7 @@ import com.habitztrackz.app.domain.model.ScheduleType
 import com.habitztrackz.app.domain.model.SkipBehavior
 import com.habitztrackz.app.domain.model.SocialChallenge
 import com.habitztrackz.app.domain.model.SocialJoinRequest
+import com.habitztrackz.app.domain.model.SocialMembership
 import com.habitztrackz.app.domain.model.SocialParticipant
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -282,7 +283,10 @@ fun SocialChallengeCacheEntity.toDomain() = SocialChallenge(
     title = title,
     description = description,
     isCreator = isCreator,
-    creatorToken = creatorToken,
+    encryptedCredential = creatorToken,
+    myParticipantId = myParticipantId,
+    membership = runCatching { SocialMembership.valueOf(membershipStatus) }.getOrDefault(SocialMembership.APPROVED),
+    lastSubmittedDayIso = lastSubmittedDayIso,
     linkedHabitId = linkedHabitId,
     status = runCatching { ChallengeStatus.valueOf(status) }.getOrDefault(ChallengeStatus.ACTIVE),
     startDateIso = startDateIso,
@@ -303,7 +307,10 @@ fun SocialChallenge.toEntity() = SocialChallengeCacheEntity(
     title = title,
     description = description,
     isCreator = isCreator,
-    creatorToken = creatorToken,
+    creatorToken = encryptedCredential,
+    myParticipantId = myParticipantId,
+    membershipStatus = membership.name,
+    lastSubmittedDayIso = lastSubmittedDayIso,
     linkedHabitId = linkedHabitId,
     status = status.name,
     startDateIso = startDateIso,

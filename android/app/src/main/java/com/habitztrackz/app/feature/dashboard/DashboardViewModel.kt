@@ -6,11 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.habitztrackz.app.alarm.NotificationHelper
 import com.habitztrackz.app.alarm.ReminderAlarmScheduler
 import com.habitztrackz.app.core.date.HabitDayClock
-import com.habitztrackz.app.core.util.ApkUpdateManager
-import com.habitztrackz.app.core.util.UpdateCheckResult
+import com.habitztrackz.app.core.update.ApkUpdateManager
+import com.habitztrackz.app.core.update.ReleaseInfo
+import com.habitztrackz.app.core.update.UpdateCheckResult
 import com.habitztrackz.app.data.datastore.UserPreferences
 import com.habitztrackz.app.data.datastore.UserPreferencesRepository
-import com.habitztrackz.app.data.remote.AppUpdateReleaseDto
 import com.habitztrackz.app.data.repository.HabitRepository
 import com.habitztrackz.app.domain.engine.ScheduleEngine
 import com.habitztrackz.app.domain.engine.StreakEngine
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -44,7 +45,7 @@ data class DashboardUiState(
     val completedCount: Int = 0,
     val totalScheduledCount: Int = 0,
     val bestActiveStreak: Int = 0,
-    val availableUpdate: AppUpdateReleaseDto? = null,
+    val availableUpdate: ReleaseInfo? = null,
     val snackbarMessage: String? = null,
     val lastUndoHabitId: Long? = null,
     val lastUndoPreviousRecord: HabitRecord? = null
@@ -65,7 +66,8 @@ class DashboardViewModel @Inject constructor(
 
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
-    private val availableUpdate = MutableStateFlow<AppUpdateReleaseDto?>(null)
+    // Startup update checks run once at the app root (AppUpdateViewModel); the dashboard only shows a banner.
+    private val availableUpdate = apkUpdateManager.lastResult.map { (it as? UpdateCheckResult.Available)?.release }
     private val snackbarState = MutableStateFlow<Triple<String?, Long?, HabitRecord?>>(Triple(null, null, null))
 
     private val coreDataFlow = combine(
@@ -141,17 +143,6 @@ class DashboardViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
 
-    init {
-        viewModelScope.launch {
-            val prefs = preferencesRepository.getSnapshot()
-            if (prefs.checkUpdatesOnStartup) {
-                val res = apkUpdateManager.checkForUpdate()
-                if (res is UpdateCheckResult.UpdateAvailable) {
-                    availableUpdate.value = res.release
-                }
-            }
-        }
-    }
 
     fun setCategoryFilter(category: String?) {
         selectedCategory.value = category

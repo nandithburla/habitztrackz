@@ -112,7 +112,7 @@ private val KEY_INCREMENT_ONLY = ActionParameters.Key<Boolean>("increment_only")
 private suspend fun loadWidgetSnapshot(context: Context, pendingOnly: Boolean = false): WidgetSnapshot {
     val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
     val prefs = ep.preferencesRepository().getSnapshot()
-    val locked = prefs.biometricLockEnabled && !ep.biometricAuthManager().isUnlocked.value
+    val locked = !ep.biometricAuthManager().widgetContentVisible(prefs.biometricLockEnabled)
     if (locked) {
         return WidgetSnapshot(isLocked = true, 0, 0, 0, emptyList())
     }
@@ -179,7 +179,7 @@ class WidgetHabitActionCallback : ActionCallback {
         val incrementOnly = parameters[KEY_INCREMENT_ONLY] ?: false
         val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
         val prefs = ep.preferencesRepository().getSnapshot()
-        if (prefs.biometricLockEnabled && !ep.biometricAuthManager().isUnlocked.value) return
+        if (!ep.biometricAuthManager().widgetContentVisible(prefs.biometricLockEnabled)) return
 
         val repo = ep.habitRepository()
         val today = HabitDayClock.currentHabitDate(prefs.dayStartHour, prefs.dayStartMinute)

@@ -36,6 +36,7 @@ data class UserPreferences(
     val dayStartHour: Int = 0,
     val dayStartMinute: Int = 0,
     val biometricLockEnabled: Boolean = false,
+    val lockGracePeriodSeconds: Int = 30,
     val hideHabitNamesOnLockScreen: Boolean = true,
     val quietHoursEnabled: Boolean = false,
     val quietHoursStartHour: Int = 22,
@@ -43,6 +44,8 @@ data class UserPreferences(
     val defaultSnoozeMinutes: Int = 10,
     val dailyAutoBackupEnabled: Boolean = true,
     val externalBackupTreeUri: String? = null,
+    /** Password for external-folder auto-backups, encrypted with an Android Keystore key (never plaintext). */
+    val externalBackupPasswordEnc: String? = null,
     val hasCreatedManualBackup: Boolean = false,
     val checkUpdatesOnStartup: Boolean = true,
     val socialServerBaseUrl: String = ""
@@ -65,6 +68,7 @@ class UserPreferencesRepository @Inject constructor(
         val DAY_START_HOUR = intPreferencesKey("day_start_hour")
         val DAY_START_MINUTE = intPreferencesKey("day_start_minute")
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock_enabled")
+        val LOCK_GRACE_SECONDS = intPreferencesKey("lock_grace_period_seconds")
         val HIDE_LOCKSCREEN_NAMES = booleanPreferencesKey("hide_lockscreen_names")
         val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         val QUIET_HOURS_START = intPreferencesKey("quiet_hours_start_hour")
@@ -72,6 +76,7 @@ class UserPreferencesRepository @Inject constructor(
         val DEFAULT_SNOOZE = intPreferencesKey("default_snooze_minutes")
         val AUTO_BACKUP = booleanPreferencesKey("daily_auto_backup_enabled")
         val EXTERNAL_BACKUP_URI = stringPreferencesKey("external_backup_tree_uri")
+        val EXTERNAL_BACKUP_PASSWORD = stringPreferencesKey("external_backup_password_enc")
         val HAS_MANUAL_BACKUP = booleanPreferencesKey("has_created_manual_backup")
         val CHECK_UPDATES = booleanPreferencesKey("check_updates_on_startup")
         val SOCIAL_BASE_URL = stringPreferencesKey("social_server_base_url")
@@ -91,6 +96,7 @@ class UserPreferencesRepository @Inject constructor(
             dayStartHour = (prefs[Keys.DAY_START_HOUR] ?: 0).coerceIn(0, 23),
             dayStartMinute = (prefs[Keys.DAY_START_MINUTE] ?: 0).coerceIn(0, 59),
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
+            lockGracePeriodSeconds = (prefs[Keys.LOCK_GRACE_SECONDS] ?: 30).coerceIn(0, 3600),
             hideHabitNamesOnLockScreen = prefs[Keys.HIDE_LOCKSCREEN_NAMES] ?: true,
             quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false,
             quietHoursStartHour = (prefs[Keys.QUIET_HOURS_START] ?: 22).coerceIn(0, 23),
@@ -98,6 +104,7 @@ class UserPreferencesRepository @Inject constructor(
             defaultSnoozeMinutes = prefs[Keys.DEFAULT_SNOOZE] ?: 10,
             dailyAutoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
             externalBackupTreeUri = prefs[Keys.EXTERNAL_BACKUP_URI],
+            externalBackupPasswordEnc = prefs[Keys.EXTERNAL_BACKUP_PASSWORD],
             hasCreatedManualBackup = prefs[Keys.HAS_MANUAL_BACKUP] ?: false,
             checkUpdatesOnStartup = prefs[Keys.CHECK_UPDATES] ?: true,
             socialServerBaseUrl = prefs[Keys.SOCIAL_BASE_URL] ?: ""
@@ -122,6 +129,7 @@ class UserPreferencesRepository @Inject constructor(
         it[Keys.DAY_START_MINUTE] = minute.coerceIn(0, 59)
     }
     suspend fun updateBiometricLock(enabled: Boolean) = edit { it[Keys.BIOMETRIC_LOCK] = enabled }
+    suspend fun updateLockGracePeriod(seconds: Int) = edit { it[Keys.LOCK_GRACE_SECONDS] = seconds.coerceIn(0, 3600) }
     suspend fun updateHideLockScreenNames(hide: Boolean) = edit { it[Keys.HIDE_LOCKSCREEN_NAMES] = hide }
     suspend fun updateQuietHours(enabled: Boolean, startHour: Int, endHour: Int) = edit {
         it[Keys.QUIET_HOURS_ENABLED] = enabled
@@ -132,6 +140,9 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun updateDailyAutoBackup(enabled: Boolean) = edit { it[Keys.AUTO_BACKUP] = enabled }
     suspend fun updateExternalBackupUri(uri: String?) = edit {
         if (uri == null) it.remove(Keys.EXTERNAL_BACKUP_URI) else it[Keys.EXTERNAL_BACKUP_URI] = uri
+    }
+    suspend fun updateExternalBackupPassword(encrypted: String?) = edit {
+        if (encrypted == null) it.remove(Keys.EXTERNAL_BACKUP_PASSWORD) else it[Keys.EXTERNAL_BACKUP_PASSWORD] = encrypted
     }
     suspend fun markManualBackupCreated() = edit { it[Keys.HAS_MANUAL_BACKUP] = true }
     suspend fun updateCheckUpdatesOnStartup(enabled: Boolean) = edit { it[Keys.CHECK_UPDATES] = enabled }

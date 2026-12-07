@@ -75,6 +75,7 @@ import com.habitztrackz.app.domain.engine.ChallengeProgressEngine
 import com.habitztrackz.app.domain.engine.PersonalChallengeTemplate
 import com.habitztrackz.app.domain.model.ChallengeGoalType
 import com.habitztrackz.app.domain.model.ChallengeStatus
+import com.habitztrackz.app.domain.model.SocialMembership
 import com.habitztrackz.app.domain.model.Habit
 import com.habitztrackz.app.domain.model.LocalProfile
 import com.habitztrackz.app.domain.model.PersonalChallenge
@@ -207,7 +208,7 @@ class ChallengesViewModel @Inject constructor(
                     message.value = "Social challenge created! Invite code: ${it.inviteCode}"
                 },
                 onFailure = {
-                    message.value = "Offline or server unavailable: ${it.message}. Your personal tracking is unaffected."
+                    message.value = it.message ?: "Challenge server unavailable. Your personal tracking is unaffected."
                 }
             )
             isLoading.value = false
@@ -223,7 +224,7 @@ class ChallengesViewModel @Inject constructor(
                     message.value = "Join request sent for \"${it.title}\". Waiting for creator approval."
                 },
                 onFailure = {
-                    message.value = "Could not join challenge: ${it.message}"
+                    message.value = it.message ?: "Could not join the challenge."
                 }
             )
             isLoading.value = false
@@ -243,7 +244,7 @@ class ChallengesViewModel @Inject constructor(
             val today = currentHabitDate()
             socialRepository.syncMyProgress(serverId, today).fold(
                 onSuccess = { message.value = "Synced ${String.format("%.0f", it.myProgressPercent)}% progress." },
-                onFailure = { message.value = "Sync failed (offline or server error): ${it.message}" }
+                onFailure = { message.value = it.message ?: "Could not share progress." }
             )
             isLoading.value = false
         }
@@ -254,7 +255,7 @@ class ChallengesViewModel @Inject constructor(
             isLoading.value = true
             socialRepository.refreshChallenge(serverId).fold(
                 onSuccess = { message.value = "Leaderboard refreshed." },
-                onFailure = { message.value = "Offline — showing cached standings (${it.message})." }
+                onFailure = { message.value = it.message ?: "Offline — showing cached standings." }
             )
             isLoading.value = false
         }
@@ -265,7 +266,7 @@ class ChallengesViewModel @Inject constructor(
             isLoading.value = true
             socialRepository.decideJoinRequest(serverId, requestId, approve).fold(
                 onSuccess = { message.value = if (approve) "Participant approved." else "Join request rejected." },
-                onFailure = { message.value = "Action failed: ${it.message}" }
+                onFailure = { message.value = it.message ?: "Action failed." }
             )
             isLoading.value = false
         }
@@ -276,7 +277,29 @@ class ChallengesViewModel @Inject constructor(
             isLoading.value = true
             socialRepository.removeParticipant(serverId, participantId).fold(
                 onSuccess = { message.value = "Participant removed." },
-                onFailure = { message.value = "Removal failed: ${it.message}" }
+                onFailure = { message.value = it.message ?: "Removal failed." }
+            )
+            isLoading.value = false
+        }
+    }
+
+    fun leaveChallenge(serverId: String) {
+        viewModelScope.launch {
+            isLoading.value = true
+            socialRepository.leaveChallenge(serverId).fold(
+                onSuccess = { message.value = "You left the challenge." },
+                onFailure = { message.value = it.message ?: "Could not leave the challenge." }
+            )
+            isLoading.value = false
+        }
+    }
+
+    fun transferCreator(serverId: String, participantId: String) {
+        viewModelScope.launch {
+            isLoading.value = true
+            socialRepository.transferCreator(serverId, participantId).fold(
+                onSuccess = { message.value = "Creator role handed over." },
+                onFailure = { message.value = it.message ?: "Could not hand over the creator role." }
             )
             isLoading.value = false
         }
@@ -287,7 +310,7 @@ class ChallengesViewModel @Inject constructor(
             isLoading.value = true
             socialRepository.terminateEarly(serverId).fold(
                 onSuccess = { message.value = "Challenge ended early. Final standings retained." },
-                onFailure = { message.value = "Could not end challenge: ${it.message}" }
+                onFailure = { message.value = it.message ?: "Could not end the challenge." }
             )
             isLoading.value = false
         }
@@ -494,13 +517,19 @@ fun ChallengesScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(sc.title, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Code: ${sc.inviteCode} · ${sc.status.label} · ${sc.startDateIso} → ${sc.endDateIso}",
+                                        (if (sc.isCreator && sc.inviteCode.isNotBlank()) "Code: ${sc.inviteCode} · " else "") +
+                                            "${sc.status.label} · ${sc.startDateIso} → ${sc.endDateIso}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Text(
+                                        if (sc.isCreator) "You are the host" else sc.membership.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                                 Row {
-                                    IconButton(onClick = {
+                                    if (sc.isCreator && sc.inviteCode.isNotBlank() && sc.status == ChallengeStatus.ACTIVE) IconButton(onClick = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
                                             putExtra(
@@ -525,7 +554,7 @@ fun ChallengesScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text(if (linkedHabitName != null) "Linked: $linkedHabitName" else "Link Local Habit")
                                 }
-                                if (sc.status == ChallengeStatus.ACTIVE && sc.linkedHabitId != null) {
+                                if (sc.status == ChallengeStatus.ACTIVE && sc.linkedHabitId != null && sc.membership == SocialMembership.APPROVED) {
                                     Button(onClick = { viewModel.syncSocialProgress(sc.serverId) }) {
                                         Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
@@ -543,10 +572,15 @@ fun ChallengesScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("${idx + 1}. ${p.displayName}${if (p.isCreator) " (Host)" else ""}", style = MaterialTheme.typography.bodyMedium)
+                                    val rank = if (p.rank > 0) p.rank else idx + 1
+                                    val you = if (p.participantId == sc.myParticipantId) " (You)" else ""
+                                    Text("$rank. ${p.displayName}${if (p.isCreator) " (Host)" else ""}$you", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("${String.format("%.0f", p.progressPercent)}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                        if (sc.isCreator && !p.isCreator) {
+                                        if (sc.isCreator && !p.isCreator && sc.status == ChallengeStatus.ACTIVE) {
+                                            TextButton(onClick = { viewModel.transferCreator(sc.serverId, p.participantId) }) {
+                                                Text("Make host", style = MaterialTheme.typography.labelSmall)
+                                            }
                                             IconButton(
                                                 onClick = { viewModel.removeParticipant(sc.serverId, p.participantId) },
                                                 modifier = Modifier.size(28.dp)
@@ -577,6 +611,19 @@ fun ChallengesScreen(
                                             }
                                         }
                                     }
+                                }
+                            }
+
+                            if (!sc.isCreator) {
+                                Spacer(Modifier.height(6.dp))
+                                TextButton(onClick = { viewModel.leaveChallenge(sc.serverId) }) {
+                                    Text(
+                                        when (sc.membership) {
+                                            SocialMembership.PENDING -> "Withdraw join request"
+                                            SocialMembership.REJECTED, SocialMembership.REMOVED -> "Remove from this device"
+                                            SocialMembership.APPROVED -> "Leave challenge"
+                                        }
+                                    )
                                 }
                             }
 
@@ -770,7 +817,7 @@ private fun JoinSocialChallengeDialog(
                     value = code,
                     onValueChange = { code = it.uppercase() },
                     label = { Text("Invite Code") },
-                    placeholder = { Text("e.g. HTZ-4821") },
+                    placeholder = { Text("HTZ-XXXX-XXXX-XXXX") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

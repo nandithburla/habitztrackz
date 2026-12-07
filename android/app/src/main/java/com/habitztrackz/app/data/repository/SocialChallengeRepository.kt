@@ -1,39 +1,62 @@
 package com.habitztrackz.app.data.repository
 
+import com.habitztrackz.app.BuildConfig
+import com.habitztrackz.app.core.security.CredentialCipher
 import com.habitztrackz.app.data.local.db.HabitzDatabase
 import com.habitztrackz.app.data.local.mapper.toDomain
 import com.habitztrackz.app.data.local.mapper.toEntity
 import com.habitztrackz.app.data.remote.CreateSocialChallengeRequest
+import com.habitztrackz.app.data.remote.InviteCodeBody
+import com.habitztrackz.app.data.remote.JoinChallengeBody
 import com.habitztrackz.app.data.remote.JoinRequestDecisionBody
 import com.habitztrackz.app.data.remote.SocialChallengeApi
 import com.habitztrackz.app.data.remote.SocialChallengeDetailDto
-import com.habitztrackz.app.data.remote.SubmitJoinRequestBody
-import com.habitztrackz.app.data.remote.UpdateProgressBody
+import com.habitztrackz.app.data.remote.SocialChallengePreviewDto
+import com.habitztrackz.app.data.remote.SubmitProgressBody
+import com.habitztrackz.app.data.remote.TransferCreatorBody
 import com.habitztrackz.app.domain.engine.ChallengeProgressEngine
 import com.habitztrackz.app.domain.model.ChallengeStatus
 import com.habitztrackz.app.domain.model.SocialChallenge
 import com.habitztrackz.app.domain.model.SocialJoinRequest
+import com.habitztrackz.app.domain.model.SocialMembership
 import com.habitztrackz.app.domain.model.SocialParticipant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.HttpException
+import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** User-facing failure for social operations. Personal tracking is never affected by these errors. */
+class SocialException(message: String, val httpCode: Int? = null) : Exception(message)
+
 /**
  * Isolated Social Challenge repository.
- * - Never transmits personal habit names, notes, journals, photos, or private history.
- * - Transmits ONLY anonymous participant ID, chosen display name, and progress percentage (0..100).
- * - Caches state in Room so offline users can still view last known standings without crashes.
+ * - Transmits ONLY: challenge title/description/dates, a chosen display name and a progress percentage.
+ * - Never transmits habit names, notes, journals, photos or private history.
+ * - Participant credentials are stored encrypted with an Android Keystore key ([CredentialCipher]).
+ * - Caches state in Room so standings remain viewable offline.
  */
 @Singleton
 class SocialChallengeRepository @Inject constructor(
     private val api: SocialChallengeApi,
     private val db: HabitzDatabase,
-    private val habitRepository: HabitRepository
+    private val habitRepository: HabitRepository,
+    private val credentialCipher: CredentialCipher
 ) {
+    val isConfigured: Boolean get() = BuildConfig.SOCIAL_API_BASE_URL.startsWith("https://")
+
     fun observeCachedChallenges(): Flow<List<SocialChallenge>> =
         db.socialChallengeDao().observeAll().map { list -> list.map { it.toDomain() } }
+
+    private suspend fun displayName(fallback: String): String {
+        val profile = habitRepository.ensureLocalProfile()
+        return profile.socialDisplayName.ifBlank { profile.displayName.ifBlank { fallback } }.trim().take(40)
+    }
 
     suspend fun createSocialChallenge(
         title: String,
@@ -41,87 +64,58 @@ class SocialChallengeRepository @Inject constructor(
         startDate: LocalDate,
         endDate: LocalDate,
         linkedHabitId: Long?
-    ): Result<SocialChallenge> = runCatching {
-        val profile = habitRepository.ensureLocalProfile()
-        val displayName = profile.socialDisplayName.ifBlank { profile.displayName.ifBlank { "Challenger" } }
+    ): Result<SocialChallenge> = call {
         val created = api.createChallenge(
             CreateSocialChallengeRequest(
                 title = title.trim(),
                 description = description.trim(),
                 startDate = startDate.toString(),
                 endDate = endDate.toString(),
-                creatorParticipantId = profile.anonymousSocialId,
-                creatorDisplayName = displayName
+                displayName = displayName("Host")
             )
         )
-        val challenge = SocialChallenge(
-            serverId = created.id,
-            inviteCode = created.inviteCode,
-            title = created.title,
-            description = created.description,
-            isCreator = true,
-            creatorToken = created.creatorToken,
+        val local = created.challenge.toSocialChallenge(
+            inviteCode = created.inviteCode.orEmpty(),
+            encryptedCredential = credentialCipher.encrypt(created.participantToken),
             linkedHabitId = linkedHabitId,
-            status = parseStatus(created.status),
-            startDateIso = created.startDate,
-            endDateIso = created.endDate,
-            myProgressPercent = 0.0,
-            participants = listOf(
-                SocialParticipant(
-                    participantId = profile.anonymousSocialId,
-                    displayName = displayName,
-                    progressPercent = 0.0,
-                    isCreator = true
-                )
-            ),
-            pendingJoinRequests = emptyList(),
-            lastSyncedAtEpochMs = System.currentTimeMillis()
-        )
-        db.socialChallengeDao().upsert(challenge.toEntity())
-        challenge
-    }
-
-    suspend fun previewChallengeByCode(inviteCode: String): Result<SocialChallengeDetailDto> = runCatching {
-        api.previewByInviteCode(inviteCode.trim().uppercase())
-    }
-
-    suspend fun requestToJoinByCode(
-        inviteCode: String,
-        linkedHabitId: Long?
-    ): Result<SocialChallenge> = runCatching {
-        val profile = habitRepository.ensureLocalProfile()
-        val displayName = profile.socialDisplayName.ifBlank { profile.displayName.ifBlank { "Participant" } }
-        val preview = api.previewByInviteCode(inviteCode.trim().uppercase())
-        api.submitJoinRequest(
-            challengeId = preview.id,
-            body = SubmitJoinRequestBody(
-                participantId = profile.anonymousSocialId,
-                displayName = displayName
-            )
-        )
-        val local = preview.toSocialChallenge(
-            isCreator = false,
-            creatorToken = null,
-            linkedHabitId = linkedHabitId,
-            myParticipantId = profile.anonymousSocialId
+            fallbackParticipantId = created.participantId
         )
         db.socialChallengeDao().upsert(local.toEntity())
         local
     }
 
-    suspend fun refreshChallenge(serverId: String): Result<SocialChallenge> = runCatching {
-        val existing = db.socialChallengeDao().getById(serverId)?.toDomain()
-            ?: error("Challenge not found locally")
-        val profile = habitRepository.ensureLocalProfile()
-        val remote = api.getChallengeDetail(serverId, existing.creatorToken)
-        val merged = remote.toSocialChallenge(
-            isCreator = existing.isCreator,
-            creatorToken = existing.creatorToken,
-            linkedHabitId = existing.linkedHabitId,
-            myParticipantId = profile.anonymousSocialId
+    suspend fun previewChallengeByCode(inviteCode: String): Result<SocialChallengePreviewDto> = call {
+        api.preview(InviteCodeBody(normalizeInviteCode(inviteCode)))
+    }
+
+    suspend fun requestToJoinByCode(inviteCode: String, linkedHabitId: Long?): Result<SocialChallenge> = call {
+        val code = normalizeInviteCode(inviteCode)
+        val joined = api.join(JoinChallengeBody(code, displayName("Participant")))
+        val local = joined.challenge.toSocialChallenge(
+            inviteCode = code,
+            encryptedCredential = credentialCipher.encrypt(joined.participantToken),
+            linkedHabitId = linkedHabitId,
+            fallbackParticipantId = joined.participantId
         )
-        db.socialChallengeDao().upsert(merged.toEntity())
-        merged
+        db.socialChallengeDao().upsert(local.toEntity())
+        local
+    }
+
+    suspend fun refreshChallenge(serverId: String): Result<SocialChallenge> = call {
+        val existing = cached(serverId)
+        val token = tokenFor(existing)
+        try {
+            val remote = api.getChallengeDetail(serverId, token)
+            existing.merge(remote).also { db.socialChallengeDao().upsert(it.toEntity()) }
+        } catch (e: HttpException) {
+            if (e.code() == 404) {
+                // Removed by the creator, request withdrawn, or results deleted after the retention period.
+                val gone = existing.copy(membership = SocialMembership.REMOVED, isCreator = false, pendingJoinRequests = emptyList())
+                db.socialChallengeDao().upsert(gone.toEntity())
+                throw SocialException("This challenge is no longer available to you (removed, or its results expired after 7 days).", 404)
+            }
+            throw e
+        }
     }
 
     suspend fun linkLocalHabit(serverId: String, habitId: Long?) {
@@ -129,125 +123,181 @@ class SocialChallengeRepository @Inject constructor(
         db.socialChallengeDao().upsert(existing.copy(linkedHabitId = habitId).toEntity())
     }
 
-    /**
-     * Computes progress % of the linked local habit and transmits ONLY that numeric percentage.
-     */
-    suspend fun syncMyProgress(serverId: String, today: LocalDate): Result<SocialChallenge> = runCatching {
-        val existing = db.socialChallengeDao().getById(serverId)?.toDomain()
-            ?: error("Challenge not found locally")
-        val linkedId = existing.linkedHabitId ?: error("Link a local habit first to sync progress.")
-        val habit = db.habitDao().getHabitById(linkedId)?.toDomain() ?: error("Linked habit no longer exists.")
+    /** Computes the linked local habit's progress and transmits ONLY that percentage, once per day. */
+    suspend fun syncMyProgress(serverId: String, today: LocalDate): Result<SocialChallenge> = call {
+        val existing = cached(serverId)
+        if (existing.membership == SocialMembership.PENDING) throw SocialException("Your join request has not been approved yet.")
+        if (existing.membership != SocialMembership.APPROVED) throw SocialException("You are not a participant in this challenge.")
+        if (existing.lastSubmittedDayIso == today.toString()) throw SocialException("Today's progress is already shared. You can share again tomorrow.")
+        val linkedId = existing.linkedHabitId ?: throw SocialException("Link a local habit first to share progress.")
+        val habit = db.habitDao().getHabitById(linkedId)?.toDomain() ?: throw SocialException("The linked habit no longer exists.")
         val versions = db.habitScheduleDao().getVersionsForHabit(linkedId).map { it.toDomain() }
         val records = db.habitRecordDao().getRecordsForHabit(linkedId).map { it.toDomain() }
-        val startDate = LocalDate.parse(existing.startDateIso)
-        val endDate = LocalDate.parse(existing.endDateIso)
 
         val percent = ChallengeProgressEngine.computeSocialProgressPercent(
             habit = habit,
             versions = versions,
             records = records,
-            startDate = startDate,
-            endDate = endDate,
+            startDate = LocalDate.parse(existing.startDateIso),
+            endDate = LocalDate.parse(existing.endDateIso),
             today = today
-        )
+        ).coerceIn(0.0, 100.0)
 
-        val profile = habitRepository.ensureLocalProfile()
-        val remote = api.updateProgress(
-            challengeId = serverId,
-            body = UpdateProgressBody(
-                participantId = profile.anonymousSocialId,
-                progressPercent = percent
-            )
-        )
-        val updated = remote.toSocialChallenge(
-            isCreator = existing.isCreator,
-            creatorToken = existing.creatorToken,
-            linkedHabitId = existing.linkedHabitId,
-            myParticipantId = profile.anonymousSocialId
-        ).copy(myProgressPercent = percent)
-        db.socialChallengeDao().upsert(updated.toEntity())
-        updated
+        val remote = try {
+            api.submitProgress(serverId, tokenFor(existing), SubmitProgressBody(today.toString(), percent))
+        } catch (e: HttpException) {
+            if (e.code() == 409 && existing.status == ChallengeStatus.ACTIVE) {
+                db.socialChallengeDao().upsert(existing.copy(lastSubmittedDayIso = today.toString()).toEntity())
+            }
+            throw e
+        }
+        existing.merge(remote).copy(myProgressPercent = percent, lastSubmittedDayIso = today.toString())
+            .also { db.socialChallengeDao().upsert(it.toEntity()) }
     }
 
-    suspend fun decideJoinRequest(
-        serverId: String,
-        requestId: String,
-        approve: Boolean
-    ): Result<SocialChallenge> = runCatching {
-        val existing = db.socialChallengeDao().getById(serverId)?.toDomain()
-            ?: error("Challenge not found")
-        val token = existing.creatorToken ?: error("Only the creator can approve or reject requests.")
-        val profile = habitRepository.ensureLocalProfile()
-        val remote = api.decideJoinRequest(serverId, requestId, token, JoinRequestDecisionBody(approve))
-        val updated = remote.toSocialChallenge(true, token, existing.linkedHabitId, profile.anonymousSocialId)
-        db.socialChallengeDao().upsert(updated.toEntity())
-        updated
+    suspend fun decideJoinRequest(serverId: String, requestId: String, approve: Boolean): Result<SocialChallenge> = call {
+        val existing = cached(serverId)
+        if (!existing.isCreator) throw SocialException("Only the challenge creator can approve or decline requests.")
+        val remote = api.decideJoinRequest(serverId, requestId, tokenFor(existing), JoinRequestDecisionBody(approve))
+        existing.merge(remote).also { db.socialChallengeDao().upsert(it.toEntity()) }
     }
 
-    suspend fun removeParticipant(serverId: String, participantId: String): Result<Unit> = runCatching {
-        val existing = db.socialChallengeDao().getById(serverId)?.toDomain()
-            ?: error("Challenge not found")
-        val profile = habitRepository.ensureLocalProfile()
-        api.removeParticipant(
-            challengeId = serverId,
-            participantId = participantId,
-            creatorToken = existing.creatorToken,
-            requesterParticipantId = profile.anonymousSocialId
-        )
-        if (participantId == profile.anonymousSocialId) {
+    /** Creator removes another participant; or the user leaves / withdraws their own request. */
+    suspend fun removeParticipant(serverId: String, participantId: String): Result<Unit> = call {
+        val existing = cached(serverId)
+        val response = api.removeParticipant(serverId, participantId, tokenFor(existing))
+        if (!response.isSuccessful) throw HttpException(response)
+        if (participantId == existing.myParticipantId) {
             db.socialChallengeDao().deleteById(serverId)
         } else {
-            refreshChallenge(serverId)
+            refreshChallenge(serverId).getOrThrow()
         }
     }
 
-    suspend fun terminateEarly(serverId: String): Result<SocialChallenge> = runCatching {
+    suspend fun leaveChallenge(serverId: String): Result<Unit> {
         val existing = db.socialChallengeDao().getById(serverId)?.toDomain()
-            ?: error("Challenge not found")
-        val token = existing.creatorToken ?: error("Only the creator can end a challenge early.")
-        val profile = habitRepository.ensureLocalProfile()
-        val remote = api.terminateEarly(serverId, token)
-        val updated = remote.toSocialChallenge(true, token, existing.linkedHabitId, profile.anonymousSocialId)
-        db.socialChallengeDao().upsert(updated.toEntity())
-        updated
+            ?: return Result.failure(SocialException("Challenge not found on this device."))
+        if (existing.membership == SocialMembership.REJECTED || existing.membership == SocialMembership.REMOVED) {
+            db.socialChallengeDao().deleteById(serverId)
+            return Result.success(Unit)
+        }
+        val myId = existing.myParticipantId ?: return Result.failure(SocialException("Missing participant ID."))
+        return removeParticipant(serverId, myId)
+    }
+
+    suspend fun transferCreator(serverId: String, newCreatorParticipantId: String): Result<SocialChallenge> = call {
+        val existing = cached(serverId)
+        if (!existing.isCreator) throw SocialException("Only the creator can hand over the creator role.")
+        val remote = api.transferCreator(serverId, tokenFor(existing), TransferCreatorBody(newCreatorParticipantId))
+        existing.merge(remote).also { db.socialChallengeDao().upsert(it.toEntity()) }
+    }
+
+    suspend fun terminateEarly(serverId: String): Result<SocialChallenge> = call {
+        val existing = cached(serverId)
+        if (!existing.isCreator) throw SocialException("Only the creator can end a challenge early.")
+        val remote = api.terminateEarly(serverId, tokenFor(existing))
+        existing.merge(remote).also { db.socialChallengeDao().upsert(it.toEntity()) }
     }
 
     suspend fun removeLocalCache(serverId: String) {
         db.socialChallengeDao().deleteById(serverId)
     }
 
+    // ------------------------------------------------------------------ internals
+
+    private suspend fun cached(serverId: String): SocialChallenge =
+        db.socialChallengeDao().getById(serverId)?.toDomain() ?: throw SocialException("Challenge not found on this device.")
+
+    private fun tokenFor(challenge: SocialChallenge): String =
+        credentialCipher.decrypt(challenge.encryptedCredential)
+            ?: throw SocialException("This device's access to the challenge was lost (security key reset). Leave and re-join it.")
+
+    private suspend fun <T> call(block: suspend () -> T): Result<T> {
+        if (!isConfigured) {
+            return Result.failure(SocialException("Social challenges are not available in this build. Personal tracking works fully offline."))
+        }
+        return try {
+            Result.success(block())
+        } catch (e: SocialException) {
+            Result.failure(e)
+        } catch (e: HttpException) {
+            Result.failure(SocialException(friendlyHttpMessage(e), e.code()))
+        } catch (e: IOException) {
+            Result.failure(SocialException("You're offline or the challenge server is waking up. Try again in a minute — your habits are unaffected."))
+        } catch (e: Exception) {
+            Result.failure(SocialException("Something went wrong with the challenge server."))
+        }
+    }
+
+    private fun friendlyHttpMessage(e: HttpException): String {
+        val detail = runCatching {
+            val body = e.response()?.errorBody()?.string()?.take(2000) ?: return@runCatching null
+            Json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.content
+        }.getOrNull()
+        return when (e.code()) {
+            429 -> "Too many requests. Please wait a minute and try again."
+            in 500..599 -> "The challenge server had a problem. Please try again later."
+            else -> detail?.take(200) ?: "Request failed (HTTP ${e.code()})."
+        }
+    }
+
+    private fun normalizeInviteCode(raw: String): String {
+        val compact = raw.uppercase().filter { it.isLetterOrDigit() }.removePrefix("HTZ")
+        if (compact.length != 12) throw SocialException("Invite codes look like HTZ-XXXX-XXXX-XXXX.")
+        return "HTZ-${compact.substring(0, 4)}-${compact.substring(4, 8)}-${compact.substring(8, 12)}"
+    }
+
     private fun SocialChallengeDetailDto.toSocialChallenge(
-        isCreator: Boolean,
-        creatorToken: String?,
+        inviteCode: String,
+        encryptedCredential: String,
         linkedHabitId: Long?,
-        myParticipantId: String
-    ): SocialChallenge {
-        val mappedParticipants = participants.map {
+        fallbackParticipantId: String
+    ): SocialChallenge = SocialChallenge(
+        serverId = id,
+        inviteCode = inviteCode,
+        title = title,
+        description = description,
+        isCreator = false,
+        encryptedCredential = encryptedCredential,
+        myParticipantId = fallbackParticipantId,
+        linkedHabitId = linkedHabitId,
+        startDateIso = startDate,
+        endDateIso = endDate
+    ).merge(this)
+
+    /** Applies server state to the local cached challenge, keeping local-only fields (credential, linked habit, invite code). */
+    private fun SocialChallenge.merge(remote: SocialChallengeDetailDto): SocialChallenge {
+        val viewer = remote.viewer
+        val membership = when (viewer?.role) {
+            "CREATOR", "PARTICIPANT" -> SocialMembership.APPROVED
+            "PENDING" -> SocialMembership.PENDING
+            "REJECTED" -> SocialMembership.REJECTED
+            else -> membership
+        }
+        val myId = viewer?.participantId ?: myParticipantId
+        val board = remote.participants.map {
             SocialParticipant(
                 participantId = it.participantId,
                 displayName = it.displayName,
                 progressPercent = it.progressPercent,
                 isCreator = it.isCreator,
-                updatedAtIso = it.updatedAt
+                updatedAtIso = it.lastProgressDay.orEmpty(),
+                rank = it.rank
             )
-        }.sortedByDescending { it.progressPercent }
-
-        val myProgress = mappedParticipants.firstOrNull { it.participantId == myParticipantId }?.progressPercent ?: 0.0
-
-        return SocialChallenge(
-            serverId = id,
-            inviteCode = inviteCode,
-            title = title,
-            description = description,
-            isCreator = isCreator,
-            creatorToken = creatorToken,
-            linkedHabitId = linkedHabitId,
-            status = parseStatus(status),
-            startDateIso = startDate,
-            endDateIso = endDate,
-            myProgressPercent = myProgress,
-            participants = mappedParticipants,
-            pendingJoinRequests = pendingJoinRequests.map {
+        }
+        return copy(
+            title = remote.title,
+            description = remote.description,
+            isCreator = viewer?.role == "CREATOR",
+            myParticipantId = myId,
+            membership = membership,
+            lastSubmittedDayIso = viewer?.lastProgressDay ?: lastSubmittedDayIso,
+            status = parseStatus(remote.status),
+            startDateIso = remote.startDate,
+            endDateIso = remote.endDate,
+            myProgressPercent = board.firstOrNull { it.participantId == myId }?.progressPercent ?: myProgressPercent,
+            participants = board,
+            pendingJoinRequests = remote.pendingJoinRequests.map {
                 SocialJoinRequest(it.requestId, it.participantId, it.displayName, it.requestedAt)
             },
             lastSyncedAtEpochMs = System.currentTimeMillis()
