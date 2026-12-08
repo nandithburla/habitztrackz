@@ -52,9 +52,7 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-    defaults:
-      run:
-        working-directory: website
+    # The Vercel CLI runs from the repository root; the Vercel project's "Root Directory" setting is `website`.
     steps:
       - uses: actions/checkout@v4
         with:
