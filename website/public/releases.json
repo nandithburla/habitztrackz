@@ -1,29 +1,62 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.1.2",
-    "version_code": 1001002,
+    "version_name": "1.2.0",
+    "version_code": 1002000,
     "release_date": "2026-12-10",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.2/HabitzTrackz-v1.1.2.apk",
-    "apk_size_bytes": 7227480,
-    "sha256": "e8363f45d0fa34152137c73a209b684049dfa966d803d29eafea1ab30e8aa7cc",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.2.0/HabitzTrackz-v1.2.0.apk",
+    "apk_size_bytes": 7780672,
+    "sha256": "4d234a6de03502e2a40f30450515bdbf2d711bc01dbc1b3ff44a65fa44e08ad8",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "A simpler, cleaner app: fewer buttons and only what you use.",
+      "summary": "Real alarms: a full-screen alarm screen with your wallpaper, label and sound.",
       "whats_new": [
-        "Removed the Journal tab",
-        "Home screen has one clean layout: the Minimal / Detailed / Template buttons and the layout button are gone",
-        "Settings is shorter: Dashboard Mode and the licences row are removed (licences are now a small link in About & updates)"
+        "Alarms now open a full-screen alarm screen, even on the lock screen, with the time, your label and Done / Snooze / Dismiss",
+        "Alarm label: write what the alarm should say, like \"Time for protein!\"",
+        "Alarm wallpaper: pick a built-in background or your own photo",
+        "Alarm sound: your phone's default alarm, 5 HabitzTrackz sounds, any phone ringtone, or your own audio file",
+        "The sound fades in gently and keeps ringing until you answer (stops after 10 minutes)",
+        "Test alarm button to try it right away"
       ],
-      "bug_fixes": [],
+      "bug_fixes": [
+        "Choosing a sound for an alarm now actually changes the sound"
+      ],
       "security": [
-        "Your existing data is untouched, and backups still restore as before"
+        "Lock-screen privacy is respected: with \"Hide habit names on lock screen\" on, a locked phone shows only \"Habit alarm\""
       ]
     }
   },
   "releases": [
+    {
+      "version_name": "1.2.0",
+      "version_code": 1002000,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.2.0/HabitzTrackz-v1.2.0.apk",
+      "apk_size_bytes": 7780672,
+      "sha256": "4d234a6de03502e2a40f30450515bdbf2d711bc01dbc1b3ff44a65fa44e08ad8",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "Real alarms: a full-screen alarm screen with your wallpaper, label and sound.",
+        "whats_new": [
+          "Alarms now open a full-screen alarm screen, even on the lock screen, with the time, your label and Done / Snooze / Dismiss",
+          "Alarm label: write what the alarm should say, like \"Time for protein!\"",
+          "Alarm wallpaper: pick a built-in background or your own photo",
+          "Alarm sound: your phone's default alarm, 5 HabitzTrackz sounds, any phone ringtone, or your own audio file",
+          "The sound fades in gently and keeps ringing until you answer (stops after 10 minutes)",
+          "Test alarm button to try it right away"
+        ],
+        "bug_fixes": [
+          "Choosing a sound for an alarm now actually changes the sound"
+        ],
+        "security": [
+          "Lock-screen privacy is respected: with \"Hide habit names on lock screen\" on, a locked phone shows only \"Habit alarm\""
+        ]
+      }
+    },
     {
       "version_name": "1.1.2",
       "version_code": 1001002,

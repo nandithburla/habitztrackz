@@ -7,7 +7,7 @@
   "redirects": [
     {
       "source": "/apk",
-      "destination": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.2/HabitzTrackz-v1.1.2.apk",
+      "destination": "https://github.com/nandithburla/habitztrackz/releases/download/v1.2.0/HabitzTrackz-v1.2.0.apk",
       "permanent": false
     }
   ],
