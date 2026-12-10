@@ -55,6 +55,7 @@ The V1.0 feature modules were reviewed and kept, with no rewrites or removals:
 | H9 | Progress rules not enforced: duplicate days, backdating, and future dates were all accepted. | ✅ One entry per participant per day (DB unique constraint). The day must be within [UTC today − 1, today + 1] and inside the challenge window, and cannot be earlier than the last submission. |
 | H10 | Release signing: no key, no process, and debug builds could be mistaken for release builds. | ✅ An RSA-4096 release key was generated outside the repo. Signing happens only in CI from GitHub secrets. The pipeline refuses a key that does not match the pinned certificate. |
 | H11 | Participant tokens stored in plaintext in Room. | ✅ Encrypted with an AES-256-GCM key in the Android Keystore. |
+| H12 | *(Found in the final pre-merge review.)* Restore → **Replace** deleted all current data on one tap, with no second confirmation and no copy of the data it replaced. Restored photos could also overwrite an existing photo with the same file name. | ✅ Every restore (Merge or Replace) first saves a safety copy of the current data in app storage (newest 3 kept); if that fails, nothing is changed. Replace needs a second confirmation that lists what is deleted. **Undo last restore** brings the safety copy back. A restored photo never overwrites a different existing photo; it is saved under a new name. Covered by `BackupRestoreSafetyTest`. |
 
 ### Medium
 | # | Finding | Status |
@@ -68,6 +69,7 @@ The V1.0 feature modules were reviewed and kept, with no rewrites or removals:
 | M7 | Errors could echo user input, and logs recorded full paths. | ✅ Validation errors do not echo input. 500 responses are generic. Logs record the route template only. |
 | M8 | No monitoring or backups for production. | ✅ Uptime workflow, daily encrypted `pg_dump` workflow, and Neon's restore window. |
 | M9 | Mandatory-update semantics were missing. | ✅ The manifest supports `mandatory` and `min_supported_version_code`, and the UI shows them. |
+| M10 | *(Found in the final pre-merge review.)* Pending join requesters could see the full leaderboard (display names and progress) before the creator approved them, so anyone holding an invite code could see who was in a challenge. | ✅ The leaderboard is returned only to approved participants. Pending and rejected requesters get the challenge summary and their own status; the app tells them the leaderboard appears after approval. Covered by `test_join_approval_flow`. |
 
 ### Low
 | # | Finding | Status |
