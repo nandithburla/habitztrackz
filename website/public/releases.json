@@ -1,32 +1,52 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.1.1",
-    "version_code": 1001001,
+    "version_name": "1.1.2",
+    "version_code": 1001002,
     "release_date": "2026-12-10",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.1/HabitzTrackz-v1.1.1.apk",
-    "apk_size_bytes": 7276632,
-    "sha256": "b65a9ed18ca4762855d0ca874e68ab51aa9366cf7ba638bab563934adab63257",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.2/HabitzTrackz-v1.1.2.apk",
+    "apk_size_bytes": 7227480,
+    "sha256": "e8363f45d0fa34152137c73a209b684049dfa966d803d29eafea1ab30e8aa7cc",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "A more natural assistant voice, and screenshots are allowed again.",
+      "summary": "A simpler, cleaner app: fewer buttons and only what you use.",
       "whats_new": [
-        "The assistant now speaks with the most natural voice on your phone, matched to your language and region",
-        "Choose your own voice: tap the voice icon at the top of the assistant and tap a voice to hear it",
-        "Replies are read more naturally, without emoji or symbols being spoken",
-        "New setting: Settings \u203a Privacy, Profile & Biometric Lock \u203a Block screenshots, off by default. Turn it on to stop screenshots and screen recording and hide the app in Recents"
+        "Removed the Journal tab",
+        "Home screen has one clean layout: the Minimal / Detailed / Template buttons and the layout button are gone",
+        "Settings is shorter: Dashboard Mode and the licences row are removed (licences are now a small link in About & updates)"
       ],
-      "bug_fixes": [
-        "Screenshots no longer fail when App Lock is on"
-      ],
+      "bug_fixes": [],
       "security": [
-        "App Lock still asks for your fingerprint, face or PIN; screenshot blocking is now a separate choice"
+        "Your existing data is untouched, and backups still restore as before"
       ]
     }
   },
   "releases": [
+    {
+      "version_name": "1.1.2",
+      "version_code": 1001002,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.2/HabitzTrackz-v1.1.2.apk",
+      "apk_size_bytes": 7227480,
+      "sha256": "e8363f45d0fa34152137c73a209b684049dfa966d803d29eafea1ab30e8aa7cc",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "A simpler, cleaner app: fewer buttons and only what you use.",
+        "whats_new": [
+          "Removed the Journal tab",
+          "Home screen has one clean layout: the Minimal / Detailed / Template buttons and the layout button are gone",
+          "Settings is shorter: Dashboard Mode and the licences row are removed (licences are now a small link in About & updates)"
+        ],
+        "bug_fixes": [],
+        "security": [
+          "Your existing data is untouched, and backups still restore as before"
+        ]
+      }
+    },
     {
       "version_name": "1.1.1",
       "version_code": 1001001,
