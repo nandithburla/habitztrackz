@@ -7,7 +7,7 @@
                          │        └─▶ Releases: HabitzTrackz-vX.apk · .sha256 ·              │
                          │                      update-manifest.json                         │
                          └───────────┬───────────────────────┬─────────────────┬──────────────┘
-                                     │ deploy (CLI)          │ deploy hook     │
+                                     │ Git integration       │ Git integration │
                                      ▼                       ▼                 │
                      ┌──────────────────────┐  ┌────────────────────────┐      │
                      │ Vercel (Hobby)       │  │ Render (Free web svc)  │      │
@@ -41,7 +41,7 @@ AWS is not used anywhere.
 | Cost | $0, no card needed for a free web service | Free trial credit only. After the trial, the Hobby plan (about $5/month) is needed to keep running |
 | Limits | 750 instance-hours/month per workspace. Spins down after 15 min idle (cold start about 1 min). Ephemeral filesystem | Usage-based |
 | Infra as code | `render.yaml` Blueprint | `railway.json` |
-| Deploy control | Deploy hook triggered by GitHub Actions *after* tests pass (`autoDeploy: false`) | Similar |
+| Deploy control | GitHub integration deploys `main` when `backend/` changes; `main` only takes PRs that passed CI; Actions confirms the live commit | Similar |
 
 **Decision: Render Free.** It is the only option that runs indefinitely at $0, which fits the instruction not to incur charges without approval. The cost is the cold start: the first challenge request after 15 minutes idle takes about 30–60 s. The app shows a loading state and retries, and social features are not latency-sensitive. If you later approve about $7/month, Render Starter removes spin-down with no code change.
 

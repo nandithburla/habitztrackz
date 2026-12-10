@@ -10,8 +10,9 @@
 | Database backup | `db-backup.yml` | Daily 03:41 UTC; manual | No (encrypted artifact, 30 days) |
 
 There is exactly one deployment path per target:
-- Vercel Git auto-deploy is disabled.
-- Render `autoDeploy` is false. Render deploys only through the hook, after the tests pass.
+- Vercel's GitHub integration deploys `main` only (`ignoreCommand` in `website/vercel.json` skips other branches).
+- Render's GitHub integration deploys `main` when `backend/` changes (`autoDeployTrigger: commit` in `render.yaml`).
+- `main` only receives pull requests whose checks passed, so both deploy tested code. The workflows' deploy jobs then confirm the live version and run smoke checks.
 
 ## Android CI
 **Job `build-and-test`** (JDK 17, Gradle wrapper validated):
@@ -30,13 +31,13 @@ It uploads test reports and the debug APK as a 14-day CI artifact. That APK is n
 1. `ruff check` and `ruff format --check`.
 2. `alembic upgrade head`, then `alembic check` (no model drift).
 3. Downgrade to base, then upgrade again.
-4. `pytest` (26 tests).
+4. `pytest` (27 tests).
 5. Verify that the production configuration guard rejects unsafe settings.
 
 **Job `deploy`** runs only on push to `main` or manual dispatch, and only after `test` passes:
-1. POST to the `RENDER_DEPLOY_HOOK_URL` secret.
-2. Poll `BACKEND_URL/health/ready` for up to about 10 minutes.
-3. Smoke checks: the API rejects unauthenticated access, and docs are hidden.
+1. If the optional `RENDER_DEPLOY_HOOK_URL` secret is set, POST to it (only needed when auto-deploy is off).
+2. Wait (up to about 25 minutes) until `BACKEND_URL/health` reports this commit, or a live commit with identical `backend/` code, then check `/health/ready`.
+3. Smoke checks: the API rejects unauthenticated access, docs are hidden, and plain HTTP is refused.
 
 ## Website CI/CD
 **Job `build`**:

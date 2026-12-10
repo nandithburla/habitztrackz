@@ -7,7 +7,6 @@
 | Automatically, daily | **Database backup** workflow (encrypted artifact, kept 30 days). |
 | Weekly | Glance at the Actions tab for red runs. Check Render → Metrics and Neon → Usage, which should stay far below free limits. |
 | Monthly | Merge dependency updates: the backend's pinned `requirements*.txt`, website `npm outdated`, Android libraries and AGP. Every change goes through a PR so CI runs first. |
-| Before the Vercel token expires | Create a new token and update the `VERCEL_TOKEN` secret. |
 | Every 3 months | Do a **restore drill** (below) to prove backups actually work. |
 | Yearly | Review [SECURITY_AUDIT.md](SECURITY_AUDIT.md). Confirm that the free-tier terms still allow $0 operation. Raise `targetSdk` to Google's current requirement. |
 
@@ -32,8 +31,7 @@
 | Credential | How |
 |---|---|
 | Neon password | Neon → Roles → Reset password. Update Render `DATABASE_URL`, which redeploys automatically, and the `BACKUP_DATABASE_URL` secret. |
-| Render deploy hook | Render → Settings → regenerate the deploy hook, then update `RENDER_DEPLOY_HOOK_URL`. |
-| Vercel token | Create a new one, update `VERCEL_TOKEN`, then revoke the old one. |
+| Render deploy hook / Vercel token | Not used by default (both deploy through their GitHub integrations). If you added them, regenerate and update the secret. |
 | Backup passphrase | Update `BACKUP_ENCRYPTION_PASSPHRASE`. **Keep the old passphrase** for as long as older artifacts exist (30 days). |
 | Release signing key | **Do not rotate.** Android identifies the app by this key. Rotating requires APK Signature Scheme v3 key rotation (`apksigner rotate`) and a carefully tested release. Plan it as its own project. |
 

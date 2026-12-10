@@ -1,17 +1,21 @@
 # Render Blueprint — HabitzTrackz social challenge API (free web service).
-# Database: Neon PostgreSQL (external). Secrets are set in the Render dashboard (sync: false), never here.
-# Auto-deploy is OFF: GitHub Actions triggers the deploy hook only after lint, tests and migration checks pass.
+# Database: Neon PostgreSQL (external, Singapore). DATABASE_URL is a secret entered in the Render dashboard
+# (sync: false), never stored here.
+# Deploys: Render's GitHub integration deploys `main` automatically, and only when files under backend/
+# change (rootDir). `main` only receives pull requests whose CI passed. GitHub Actions then confirms the
+# new commit is live (/health reports it) and runs production smoke checks.
 services:
   - type: web
     name: habitztrackz-api
     runtime: python
     plan: free
-    region: oregon
+    region: singapore
+    branch: main
     rootDir: backend
     buildCommand: pip install --no-cache-dir -r requirements.txt
     startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*" --no-server-header
     healthCheckPath: /health
-    autoDeploy: false
+    autoDeployTrigger: commit
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
@@ -20,7 +24,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: UPDATE_MANIFEST_URL
-        sync: false
+        value: https://github.com/nandithburla/habitztrackz/releases/latest/download/update-manifest.json
       - key: CORS_ORIGINS
         value: ""
       - key: TRUSTED_PROXY_HOPS

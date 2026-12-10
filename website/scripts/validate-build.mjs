@@ -42,7 +42,9 @@ else {
 
 // Security headers / single deployment pipeline.
 const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'))
-if (vercel.git?.deploymentEnabled !== false) fail('vercel.json must disable Git auto-deploys (GitHub Actions deploys)')
+// Vercel's Git integration may deploy production from `main` only; every other branch must be skipped.
+if (vercel.git?.deploymentEnabled === false) fail('vercel.json must not disable Git deploys (Vercel deploys main)')
+if (vercel.ignoreCommand !== '[ "$VERCEL_GIT_COMMIT_REF" != "main" ]') fail('vercel.json ignoreCommand must skip every branch except main')
 const headerKeys = (vercel.headers || []).flatMap((h) => h.headers.map((x) => x.key.toLowerCase()))
 for (const k of ['strict-transport-security', 'content-security-policy', 'x-content-type-options', 'x-frame-options']) {
   if (!headerKeys.includes(k)) fail(`vercel.json missing ${k} header`)

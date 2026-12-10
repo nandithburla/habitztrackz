@@ -10,19 +10,19 @@ GitHub Actions results are from PR #1 (https://github.com/nandithburla/habitztra
 | Suite | Result |
 |---|---|
 | Backend `ruff check` and `ruff format --check` | ✅ clean |
-| Backend `pytest`: 26 tests, run through real Alembic migrations on SQLite | ✅ 26 passed |
+| Backend `pytest`: 27 tests, run through real Alembic migrations on SQLite | ✅ 27 passed |
 | Backend tests and migration round-trip on **PostgreSQL 16** | ✅ GitHub Actions (`backend.yml`): ruff, Alembic upgrade, check, downgrade and upgrade, pytest |
 | Android unit tests (`testDebugUnitTest`): 24 tests | ✅ 24 passed. HabitzCoreEnginesTest 9, UpdatePolicyTest 9, SecurityTest 6 |
 | Android instrumented tests compile (`compileDebugAndroidTestKotlin`) | ✅ |
-| Room v1→v2 migration test on emulators API 28 and 34 | ✅ GitHub Actions: 2 of 2 instrumented tests passed on the API 28 (Android 9) emulator and on the API 34 (Android 14) emulator |
+| Instrumented tests on emulators API 28 and 34 (Room migration, database, restore safety) | ✅ GitHub Actions Android CI #5 (commit `f39c275`): `connectedDebugAndroidTest`, all 5 tests including `BackupRestoreSafetyTest`, passed on the API 28 (Android 9) emulator and on the API 34 (Android 14) emulator |
 | Android lint | ✅ 0 errors after the explicit POST_NOTIFICATIONS check (CI run #2 had flagged 2 `MissingPermission` errors). 104 warnings are not blocking |
 | Website ESLint (zero warnings), Vite build, bundle validation | ✅ |
 | `release_metadata.py`: first release, valid upgrade (history kept), same versionCode refused, changed certificate refused | ✅ |
 | Android CI, Backend CI and Website CI on GitHub | ✅ all jobs passed on the PR. Deploy jobs were skipped, as designed, because they run only on `main` |
 | Release, monitoring and db-backup workflows | ❓ have not run yet. They need a tag or the production secrets |
 
-### What the backend tests cover (24 in `test_challenges.py`, 2 in `test_config.py`)
-- Health and readiness endpoints, the update-manifest redirect, and security headers.
+### What the backend tests cover (25 in `test_challenges.py`, 2 in `test_config.py`)
+- Health and readiness endpoints, the update-manifest redirect, and security headers (strict on the API; the development-only docs page may load Swagger UI).
 - Create returns credentials while storing only hashes. Create validation. Validation errors do not echo input.
 - Token authorization:
   - detail requires a valid token
