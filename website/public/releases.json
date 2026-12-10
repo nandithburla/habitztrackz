@@ -1,32 +1,60 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.0.1",
-    "version_code": 1000001,
+    "version_name": "1.1.0",
+    "version_code": 1001000,
     "release_date": "2026-12-10",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.0.1/HabitzTrackz-v1.0.1.apk",
-    "apk_size_bytes": 7178216,
-    "sha256": "d172af4fa9b0cfe18daad5536e5920bb6bf10fb5ae36e45187ea5aab27fd8ee7",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.0/HabitzTrackz-v1.1.0.apk",
+    "apk_size_bytes": 7260248,
+    "sha256": "20d9b9824ea7d0baee358e4bbae27c660c8e4ee77982430809b1ef3f6bbec111",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "Reminders and alarms are now a main part of creating a habit, with an easy time picker.",
+      "summary": "Meet your habit assistant: create habits and reminders by talking or typing.",
       "whats_new": [
-        "New \"Reminders & Alarm\" section right after the schedule when you create or edit a habit (no longer hidden in Advanced Settings)",
-        "Pick reminder times with a clock instead of typing hours and minutes; tap a time to change it",
-        "\"Add alarm\" creates a loud alarm-clock style reminder in one tap",
-        "Turn a single reminder on or off without deleting it",
-        "The editor tells you when notifications or exact alarms are blocked, with a one-tap fix",
-        "Website: every Download button now downloads the latest APK directly"
+        "AI assistant: tap the mic on the home screen and say something like \"remind me to drink water at 8 AM\"",
+        "The assistant asks only for the habit name and reminder time, then sets everything up; customize colour, icon and more later",
+        "Add reminders to existing habits or mark habits done by voice",
+        "Replies can be read aloud, and the mic reopens when the assistant asks a question",
+        "Cleaner, more concise text throughout the app"
       ],
       "bug_fixes": [
-        "Reminders switch to exact timing as soon as you allow exact alarms, without reopening each habit"
+        "Help and policy pages now link to the official website and GitHub support page"
       ],
-      "security": []
+      "security": [
+        "AI keys stay on the server and are never part of the app; the assistant is optional and asks for consent first"
+      ]
     }
   },
   "releases": [
+    {
+      "version_name": "1.1.0",
+      "version_code": 1001000,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.0/HabitzTrackz-v1.1.0.apk",
+      "apk_size_bytes": 7260248,
+      "sha256": "20d9b9824ea7d0baee358e4bbae27c660c8e4ee77982430809b1ef3f6bbec111",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "Meet your habit assistant: create habits and reminders by talking or typing.",
+        "whats_new": [
+          "AI assistant: tap the mic on the home screen and say something like \"remind me to drink water at 8 AM\"",
+          "The assistant asks only for the habit name and reminder time, then sets everything up; customize colour, icon and more later",
+          "Add reminders to existing habits or mark habits done by voice",
+          "Replies can be read aloud, and the mic reopens when the assistant asks a question",
+          "Cleaner, more concise text throughout the app"
+        ],
+        "bug_fixes": [
+          "Help and policy pages now link to the official website and GitHub support page"
+        ],
+        "security": [
+          "AI keys stay on the server and are never part of the app; the assistant is optional and asks for consent first"
+        ]
+      }
+    },
     {
       "version_name": "1.0.1",
       "version_code": 1000001,
