@@ -140,12 +140,14 @@ class AssistantActionExecutor @Inject constructor(
             "music" to listOf("music", "guitar", "piano", "sing"),
             "art" to listOf("draw", "paint", "sketch", "write", "journal"),
             "meds" to listOf("medicine", "meds", "pill", "vitamin", "tablet"),
-            "block" to listOf("quit", "stop", "no ", "avoid", "smok", "sugar")
+            "block" to listOf("quit", "stop", "avoid", "smok", "sugar", "alcohol")
         )
 
+        /** Picks an icon from the habit name; matches word starts, so "Repeat" never looks like "eat". */
         fun iconFor(name: String): String {
-            val lower = name.lowercase() + " "
-            return ICON_KEYWORDS.firstOrNull { (_, words) -> words.any { lower.contains(it) } }?.first ?: "check_circle"
+            val words = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+            return ICON_KEYWORDS.firstOrNull { (_, keys) -> keys.any { key -> words.any { it.startsWith(key) } } }?.first
+                ?: "check_circle"
         }
     }
 }
