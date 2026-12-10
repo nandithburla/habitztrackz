@@ -31,9 +31,10 @@ Everything that can be prepared in code is already on branch `release/production
 4. Settings → Actions → General → Workflow permissions: choose **Read and write**. The release workflow needs this to commit `website/public/releases.json`. If you protect `main`, allow `github-actions[bot]` to bypass, or the website metadata step will fail.
 
 ## 2. Neon (database)
-1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 17**, and region **AWS Asia Pacific (Singapore)**, next to the Render service in `singapore`. Use database name `habitztrackz`.
+1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 18** (Neon's default), and region **AWS Asia Pacific (Singapore)**, next to the Render service in `singapore`. Use database name `habitztrackz`.
 2. Dashboard → **Connect** → turn *Connection pooling* **off** → copy the connection string. It ends with `?sslmode=require`.
 3. Optional but recommended: create a read-only role for backups, then copy its connection string as well.
+4. Alternative to copying by hand: with the Neon CLI (`npm i -g neon`, then `neon login`), run `neon init -y --agent claude-code --org-id <org> --project-id <project> --no-config` in the repository root. It writes `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) to `.env.local`, which is git-ignored. Use the **unpooled** one for Render and backups.
 
 ## 3. Render (API)
 1. Sign in at https://render.com and connect GitHub.
@@ -65,7 +66,7 @@ In the repository, go to Settings → Secrets and variables → Actions. Add eve
   - `BACKEND_URL`
   - `SITE_URL`
 
-The simplest way to add all the secrets is the helper script. It reads the values from `%USERPROFILE%\.habitztrackz-release\`, generates and saves a backup passphrase, asks for the Neon string at a hidden prompt, and never prints a value:
+The simplest way to add all the secrets is the helper script. It reads the values from `%USERPROFILE%\.habitztrackz-release\`, generates and saves a backup passphrase, takes the Neon string from `.env.local` (written by `neon init`, see step 2) or a hidden prompt, and never prints a value:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\set-github-secrets.ps1
 ```
@@ -124,4 +125,4 @@ git push origin v1.0.0
 | Release fails at "versionCode must be greater" | Bump `VERSION_NAME` in `android/version.properties`. |
 | Website deploy fails "path website/website does not exist" | The workflow runs the Vercel CLI from the repository root. Keep Root Directory = `website` in Vercel. |
 | Website step "Publish release metadata" fails to push | Set workflow permissions to read/write, or let `github-actions[bot]` bypass branch protection on `main`. |
-| `db-backup` fails at `pg_dump` version mismatch | The Neon project's Postgres major version is newer than 17. Change `postgresql-client-17` in `db-backup.yml` to match. |
+| `db-backup` fails at `pg_dump` version mismatch | The Neon project's Postgres major version is newer than the client (18). Change `postgresql-client-18` and the `/usr/lib/postgresql/18` path in `db-backup.yml` to match. |

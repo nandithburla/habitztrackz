@@ -42,7 +42,7 @@ Each of the 20 backend requirements is listed below with how it is met.
 | 12. Termination | Creator-only. Sets `ended_at` and `purge_after`. |
 | 13. Creator transfer | Creator-only, to an approved participant. |
 | 14. 7-day retention | `purge_after = ended_at + 7 days`. Maintenance runs lazily, at most every 10 minutes. |
-| 15. Migrations | Alembic. The start command runs `alembic upgrade head`. CI verifies upgrade, check and downgrade on PostgreSQL 16. |
+| 15. Migrations | Alembic. The start command runs `alembic upgrade head`. CI verifies upgrade, check and downgrade on PostgreSQL 18. |
 | 16. Backups | Neon's restore window, plus a daily GPG-encrypted (AES-256) `pg_dump` artifact kept 30 days. |
 | 17. Error handling | Generic 500 responses. 422 responses do not echo input. No stack traces in production. |
 | 18. HTTPS | Render terminates TLS. In production the app rejects `X-Forwarded-Proto: http` and sends HSTS. |

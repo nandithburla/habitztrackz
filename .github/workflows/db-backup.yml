@@ -24,19 +24,19 @@ jobs:
           if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
             echo "::warning::BACKUP_DATABASE_URL / BACKUP_ENCRYPTION_PASSPHRASE not set — skipping backup."; echo "skip=1" >> "$GITHUB_ENV"
           fi
-      - name: Install PostgreSQL 17 client
+      - name: Install PostgreSQL 18 client (must be >= the Neon server's major version)
         if: env.skip != '1'
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-18
       - name: Dump and encrypt
         if: env.skip != '1'
         run: |
           umask 077
           URL="${DATABASE_URL/postgresql+psycopg:/postgresql:}"
-          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$URL" -f /tmp/habitz.dump
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges "$URL" -f /tmp/habitz.dump
           printf '%s' "$BACKUP_PASSPHRASE" > /tmp/pass
           gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-file /tmp/pass \
             -o "habitztrackz-$(date -u +%Y%m%d).dump.gpg" /tmp/habitz.dump

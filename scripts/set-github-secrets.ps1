@@ -9,7 +9,8 @@
     RELEASE_SIGNING_SECRETS.txt       -> HABITZ_KEYSTORE_PASSWORD, HABITZ_KEY_ALIAS, HABITZ_KEY_PASSWORD
   and, for the daily encrypted database backup (db-backup.yml):
     BACKUP_ENCRYPTION_PASSPHRASE      -> generated once and saved in that folder (keep it with the key backup)
-    BACKUP_DATABASE_URL               -> pasted at a hidden prompt (the Neon connection string); Enter skips it
+    BACKUP_DATABASE_URL               -> DATABASE_URL_UNPOOLED from the repository's .env.local (written by
+                                         `neon init`), otherwise pasted at a hidden prompt; Enter skips it
 
   Values go to GitHub CLI on standard input, never on the command line, and are never echoed.
   Needs GitHub CLI signed in to an account that can administer the repository:
@@ -64,9 +65,20 @@ if (-not (Test-Path $passFile)) {
 }
 Set-RepoSecret 'BACKUP_ENCRYPTION_PASSPHRASE' ((Get-Content -Raw $passFile).Trim())
 
-$secure = Read-Host 'Paste the Neon connection string for backups (input hidden; press Enter to skip)' -AsSecureString
-$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-try { $dbUrl = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+# `neon init` writes the direct (unpooled) connection string to the repository's git-ignored .env.local.
+$dbUrl = $null
+$envLocal = Join-Path (Split-Path $PSScriptRoot -Parent) '.env.local'
+if (Test-Path $envLocal) {
+    foreach ($line in Get-Content $envLocal) {
+        if ($line -match '^\s*DATABASE_URL_UNPOOLED\s*=\s*"?([^"]+)"?\s*$') { $dbUrl = $Matches[1] }
+    }
+    if ($dbUrl) { Write-Host '  using DATABASE_URL_UNPOOLED from .env.local (neon init)' }
+}
+if (-not $dbUrl) {
+    $secure = Read-Host 'Paste the Neon connection string for backups (input hidden; press Enter to skip)' -AsSecureString
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { $dbUrl = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+}
 if ([string]::IsNullOrWhiteSpace($dbUrl)) {
     Write-Host '  skipped BACKUP_DATABASE_URL (the backup workflow stays inactive until it is set)'
 } elseif ($dbUrl -notmatch '^postgres(ql)?://') {
