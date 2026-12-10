@@ -25,6 +25,17 @@ def test_security_headers_present(client):
     r = client.get("/health")
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
+
+
+def test_docs_page_may_load_swagger_ui_outside_production(client):
+    r = client.get("/docs")
+    assert r.status_code == 200
+    csp = r.headers["content-security-policy"]
+    assert "script-src https://cdn.jsdelivr.net" in csp and "frame-ancestors 'none'" in csp
+    # the relaxed policy applies to the docs page only, never to API responses
+    api_csp = client.get("/openapi.json").headers["content-security-policy"]
+    assert api_csp == "default-src 'none'; frame-ancestors 'none'"
 
 
 # ---------------------------------------------------------------- creation & credentials
