@@ -48,6 +48,10 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          # The default ("tools platform-tools") fails: the legacy "tools" package no longer exists
+          # in current cmdline-tools. Gradle installs any missing platform/build-tools itself.
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/setup-python@v5
         with:
