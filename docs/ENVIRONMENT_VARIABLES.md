@@ -11,12 +11,12 @@
 | `HABITZ_KEYSTORE_PASSWORD` | release.yml | From `RELEASE_SIGNING_SECRETS.txt` in the same folder |
 | `HABITZ_KEY_ALIAS` | release.yml | `habitztrackz` |
 | `HABITZ_KEY_PASSWORD` | release.yml | From `RELEASE_SIGNING_SECRETS.txt` |
-| `RENDER_DEPLOY_HOOK_URL` | backend.yml | Render → service → Settings → Deploy Hook |
-| `VERCEL_TOKEN` | website.yml | Vercel → Account Settings → Tokens (scope: your account, set an expiry) |
-| `VERCEL_ORG_ID` | website.yml | Vercel → Account Settings → General → *Vercel ID* (or Team ID) |
-| `VERCEL_PROJECT_ID` | website.yml | Vercel → Project → Settings → General → *Project ID* |
+| `RENDER_DEPLOY_HOOK_URL` | backend.yml | **Optional.** Only if Render auto-deploy is switched off: Render → service → Settings → Deploy Hook |
+| `VERCEL_TOKEN` | website.yml | **Optional.** Only for CLI deploys instead of Vercel's GitHub integration: Vercel → Account Settings → Tokens |
+| `VERCEL_ORG_ID` | website.yml | **Optional**, with `VERCEL_TOKEN`: Vercel → Account Settings → General → *Vercel ID* |
+| `VERCEL_PROJECT_ID` | website.yml | **Optional**, with `VERCEL_TOKEN`: Vercel → Project → Settings → General → *Project ID* |
 | `BACKUP_DATABASE_URL` | db-backup.yml | Neon connection string (direct, not pooled), ideally for a read-only role |
-| `BACKUP_ENCRYPTION_PASSPHRASE` | db-backup.yml | A long random passphrase you generate and store in your password manager. Without it, backups cannot be restored |
+| `BACKUP_ENCRYPTION_PASSPHRASE` | db-backup.yml | A long random passphrase. `scripts/set-github-secrets.ps1` generates it into `BACKUP_ENCRYPTION_PASSPHRASE.txt` in the key folder; back it up with the signing key. Without it, backups cannot be restored |
 
 ### Variables (not secret)
 | Name | Example | Used by |
@@ -32,7 +32,7 @@ Define secrets and variables at **repository** level. The jobs that deploy run i
 |---|---|
 | `ENVIRONMENT` | `production` (set by `render.yaml`) |
 | `DATABASE_URL` 🔒 | Neon **direct** connection string, e.g. `postgresql://USER:PASSWORD@ep-xxx.REGION.aws.neon.tech/habitztrackz?sslmode=require`. The app rewrites the scheme to `postgresql+psycopg` |
-| `UPDATE_MANIFEST_URL` | `https://github.com/OWNER/REPO/releases/latest/download/update-manifest.json` |
+| `UPDATE_MANIFEST_URL` | `https://github.com/nandithburla/habitztrackz/releases/latest/download/update-manifest.json` (set by `render.yaml`) |
 | `CORS_ORIGINS` | empty, because the Android app does not need CORS |
 | `TRUSTED_PROXY_HOPS` | `1` (Render's proxy) |
 | `PYTHON_VERSION` | `3.12.8` |

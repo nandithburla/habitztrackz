@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 
 from fastapi import Depends, FastAPI, Request
@@ -109,7 +110,9 @@ app.include_router(updates.router)
 @app.get("/health", tags=["Health"])
 def health():
     """Liveness: the process is up. Used by Render's health check (does not touch the database)."""
-    return {"status": "ok", "service": "habitztrackz-backend", "version": APP_VERSION}
+    # RENDER_GIT_COMMIT is set by Render; reporting it lets CI confirm which commit is live (public repo).
+    commit = os.environ.get("RENDER_GIT_COMMIT", "")[:12] or None
+    return {"status": "ok", "service": "habitztrackz-backend", "version": APP_VERSION, "commit": commit}
 
 
 @app.get("/health/ready", tags=["Health"])

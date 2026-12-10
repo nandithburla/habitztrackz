@@ -31,28 +31,25 @@ Everything that can be prepared in code is already on branch `release/production
 4. Settings → Actions → General → Workflow permissions: choose **Read and write**. The release workflow needs this to commit `website/public/releases.json`. If you protect `main`, allow `github-actions[bot]` to bypass, or the website metadata step will fail.
 
 ## 2. Neon (database)
-1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 17**, and the region closest to your Render region. Use database name `habitztrackz`.
+1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 17**, and region **AWS Asia Pacific (Singapore)**, next to the Render service in `singapore`. Use database name `habitztrackz`.
 2. Dashboard → **Connect** → turn *Connection pooling* **off** → copy the connection string. It ends with `?sslmode=require`.
 3. Optional but recommended: create a read-only role for backups, then copy its connection string as well.
 
 ## 3. Render (API)
 1. Sign in at https://render.com and connect GitHub.
 2. **New → Blueprint** and pick your repository. Render reads `render.yaml`, which defines one free web service, `habitztrackz-api`.
-3. When prompted, set:
-   - `DATABASE_URL`: the Neon string from step 2.
-   - `UPDATE_MANIFEST_URL`: `https://github.com/<you>/habitztrackz/releases/latest/download/update-manifest.json`
+3. When prompted, paste `DATABASE_URL`: the Neon string from step 2. Everything else, including `UPDATE_MANIFEST_URL` and the `singapore` region, comes from `render.yaml`.
 4. Apply. The first deploy runs `alembic upgrade head` and then starts uvicorn.
-5. Service → **Settings → Deploy Hook** → copy the URL. It is a secret.
-6. Note the service URL, for example `https://habitztrackz-api.onrender.com`.
-7. Check `https://<service>.onrender.com/health/ready`. It should return `{"status":"ok","database":"ok","migration":"0001_initial"}`.
+   - Later deploys happen by themselves: Render deploys `main` whenever files under `backend/` change (`autoDeployTrigger: commit`). `main` only receives pull requests whose CI passed. No deploy hook is needed.
+5. Note the service URL, for example `https://habitztrackz-api.onrender.com`.
+6. Check `https://<service>.onrender.com/health/ready`. It should return `{"status":"ok","database":"ok","migration":"0001_initial"}`.
 
 ## 4. Vercel (website)
 1. Sign in at https://vercel.com → **Add New → Project** → import the repository.
-2. Set **Root Directory** to `website`. The framework preset is Vite. Deploy once.
-   - Later Git pushes do **not** auto-deploy, because `website/vercel.json` sets `git.deploymentEnabled=false`. Only GitHub Actions deploys, and only after checks pass.
-3. Copy the **Project ID** (Project → Settings → General) and your **Vercel ID** (Account Settings → General).
-4. Create a token: Account Settings → Tokens. Give it an expiry and note the date.
-5. Note the production domain, for example `https://habitztrackz.vercel.app`. Custom domains are optional.
+2. Set **Root Directory** to `website`. The framework preset is Vite. Deploy.
+   - Vercel's GitHub integration then deploys every push to `main`. `website/vercel.json` has an `ignoreCommand` that skips every other branch, so pull-request branches never get deployments.
+   - No Vercel token is needed. (If you ever prefer CLI deploys from Actions, add `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` secrets; the workflow uses them when present.)
+3. Note the production domain, for example `https://habitztrackz.vercel.app`. Custom domains are optional.
 
 ## 5. GitHub secrets and variables
 In the repository, go to Settings → Secrets and variables → Actions. Add everything listed in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md):
@@ -61,29 +58,22 @@ In the repository, go to Settings → Secrets and variables → Actions. Add eve
   - `HABITZ_KEYSTORE_PASSWORD`
   - `HABITZ_KEY_ALIAS`
   - `HABITZ_KEY_PASSWORD`
-  - `RENDER_DEPLOY_HOOK_URL`
-  - `VERCEL_TOKEN`
-  - `VERCEL_ORG_ID`
-  - `VERCEL_PROJECT_ID`
-  - `BACKUP_DATABASE_URL`
-  - `BACKUP_ENCRYPTION_PASSPHRASE`
+  - `BACKUP_DATABASE_URL` (optional; the backup workflow skips until it is set)
+  - `BACKUP_ENCRYPTION_PASSPHRASE` (optional, with the one above)
 - **Variables**:
   - `RELEASE_CERT_SHA256`: the contents of `release-cert-sha256.txt`
   - `BACKEND_URL`
   - `SITE_URL`
 
-You can also set the secrets from a terminal. This reads each value from a file, so it never appears on screen or in shell history:
+The simplest way to add all the secrets is the helper script. It reads the values from `%USERPROFILE%\.habitztrackz-release\`, generates and saves a backup passphrase, asks for the Neon string at a hidden prompt, and never prints a value:
 ```powershell
-gh secret set HABITZ_KEYSTORE_BASE64 < "$env:USERPROFILE\.habitztrackz-release\habitztrackz-release.jks.base64"
+powershell -ExecutionPolicy Bypass -File scripts\set-github-secrets.ps1
 ```
-```powershell
-gh variable set RELEASE_CERT_SHA256 --body (Get-Content "$env:USERPROFILE\.habitztrackz-release\release-cert-sha256.txt")
-```
-Type the passwords with `gh secret set HABITZ_KEYSTORE_PASSWORD`, which prompts for the value.
 
 ## 6. Deploy backend and website through the pipelines
-1. Actions → **Backend CI/CD** → *Run workflow* on `main`. It runs the tests, then the Render deploy hook, then waits for `/health/ready`, then runs smoke checks.
-2. Actions → **Website CI/CD** → *Run workflow* on `main`. It runs lint, build and validate, then a Vercel production deploy, then checks every page and the HSTS header.
+Render and Vercel deploy `main` by themselves. The workflows confirm it:
+1. Actions → **Backend CI/CD** → *Run workflow* on `main`. It runs the tests, waits until `/health` reports the commit that is live (or one with identical `backend/` code), checks `/health/ready`, then runs smoke checks.
+2. Actions → **Website CI/CD** → *Run workflow* on `main`. It runs lint, build and validate, waits until production serves this exact bundle and the current `releases.json`, then checks every page and the HSTS header.
 
 ## 7. First release (v1.0.0)
 Deploy the backend first: `BACKEND_URL` is compiled into the APK.

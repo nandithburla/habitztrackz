@@ -65,39 +65,58 @@ jobs:
             echo "SQLite must be rejected in production"; exit 1; fi
 
   deploy:
-    name: Deploy to Render
+    name: Verify Render deployment
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: production
     concurrency:
       group: backend-deploy
       cancel-in-progress: false
     steps:
-      - name: Trigger Render deploy hook
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Trigger Render deploy hook (optional)
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "::error::RENDER_DEPLOY_HOOK_URL secret is not set (see docs/GITHUB_ACTIONS.md)."; exit 1
+          # Normally Render's GitHub integration deploys main by itself (render.yaml: autoDeployTrigger).
+          # A deploy hook is only needed if auto-deploy is switched off.
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
+            echo "Deploy hook triggered."
+          else
+            echo "No deploy hook configured; Render auto-deploys main."
           fi
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
-          echo "Deploy triggered."
-      - name: Wait for healthy production API
+      - name: Wait until this commit is live and healthy
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL }}
         run: |
           test -n "$BACKEND_URL" || { echo "::error::Repository variable BACKEND_URL is not set."; exit 1; }
           case "$BACKEND_URL" in https://*) ;; *) echo "::error::BACKEND_URL must be https"; exit 1;; esac
-          sleep 60
-          for i in $(seq 1 40); do
-            if curl -fsS --max-time 30 "$BACKEND_URL/health/ready" | tee /tmp/ready.json | grep -q '"database":"ok"'; then
-              echo "Production API healthy:"; cat /tmp/ready.json; exit 0
+          want="${GITHUB_SHA:0:12}"
+          live=""
+          for i in $(seq 1 50); do
+            live=$(curl -fsS --max-time 60 "$BACKEND_URL/health" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit") or "")' || true)
+            if [ "$live" = "$want" ]; then echo "Commit $want is live."; break; fi
+            # Render deploys only when backend/ changes. If nothing there changed since the live commit, it is current.
+            if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null && git diff --quiet "$live" "$GITHUB_SHA" -- backend/; then
+              echo "Live commit $live already has this backend code (no backend/ changes since)."; break
             fi
-            echo "Waiting for API ($i/40)…"; sleep 15
+            echo "Live commit: ${live:-unknown}; waiting for $want ($i/50)…"; sleep 30
           done
-          echo "::error::Production API did not become healthy"; exit 1
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 60 "$BACKEND_URL/health/ready" | tee /tmp/ready.json | grep -q '"database":"ok"'; then
+              live_now=$(curl -fsS "$BACKEND_URL/health" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit") or "")')
+              if [ "$live_now" = "$want" ] || git diff --quiet "$live_now" "$GITHUB_SHA" -- backend/ 2>/dev/null; then
+                echo "Production API healthy:"; cat /tmp/ready.json; exit 0
+              fi
+            fi
+            echo "Waiting for a healthy API on this code ($i/20)…"; sleep 15
+          done
+          echo "::error::Production API is not healthy on this commit (live: ${live:-unknown})"; exit 1
       - name: Production smoke checks
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL }}
