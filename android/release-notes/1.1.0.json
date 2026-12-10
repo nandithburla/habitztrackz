@@ -1,0 +1,17 @@
+{
+  "summary": "Meet your habit assistant: create habits and reminders by talking or typing.",
+  "whats_new": [
+    "AI assistant: tap the mic on the home screen and say something like \"remind me to drink water at 8 AM\"",
+    "The assistant asks only for the habit name and reminder time, then sets everything up; customize colour, icon and more later",
+    "Add reminders to existing habits or mark habits done by voice",
+    "Replies can be read aloud, and the mic reopens when the assistant asks a question",
+    "Cleaner, more concise text throughout the app"
+  ],
+  "bug_fixes": [
+    "Help and policy pages now link to the official website and GitHub support page"
+  ],
+  "security": [
+    "AI keys stay on the server and are never part of the app; the assistant is optional and asks for consent first"
+  ],
+  "mandatory": false
+}
