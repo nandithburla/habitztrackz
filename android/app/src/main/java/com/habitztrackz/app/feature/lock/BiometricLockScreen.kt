@@ -67,7 +67,7 @@ fun BiometricLockScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Your habits and journal are stored privately on this device. Verify with biometrics or your device PIN to continue.",
+            text = "Unlock with your fingerprint, face or device PIN.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

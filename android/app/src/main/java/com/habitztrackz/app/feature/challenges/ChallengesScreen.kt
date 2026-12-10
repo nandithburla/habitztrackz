@@ -234,7 +234,7 @@ class ChallengesViewModel @Inject constructor(
     fun linkLocalHabitToSocial(serverId: String, habitId: Long?) {
         viewModelScope.launch {
             socialRepository.linkLocalHabit(serverId, habitId)
-            message.value = "Updated linked local habit. Only progress % is ever shared."
+            message.value = "Linked habit updated."
         }
     }
 
@@ -384,7 +384,7 @@ fun ChallengesScreen(
                         EmptyStateCard(
                             icon = Icons.Rounded.EmojiEvents,
                             title = "No active personal challenges",
-                            description = "Pick a predefined template below or create a custom goal. Challenges auto-complete when you hit 100%."
+                            description = "Choose a template or create your own goal. A challenge completes when you reach 100%."
                         )
                     }
                 } else {
@@ -444,11 +444,11 @@ fun ChallengesScreen(
                     HabitzCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Privacy-First Honour-Based Challenges", style = MaterialTheme.typography.titleSmall)
+                            Text("How social challenges work", style = MaterialTheme.typography.titleSmall)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Social challenges require internet. Only your anonymous ID, chosen display name, and linked habit progress % are sent—never personal habit names, journals, notes, or photos. Progress is honour-based and self-reported.",
+                            "Social challenges need an internet connection. Only your display name and progress percentage are shared. Habit names, notes, journal and photos stay on this device. Progress is self-reported.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -830,7 +830,7 @@ private fun JoinSocialChallengeDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "The challenge creator will approve or decline your join request. Only your chosen display name and progress % are ever shared.",
+                    "The host will approve or decline your request. Only your display name and progress are shared.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -862,7 +862,7 @@ private fun LinkLocalHabitDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Privacy guarantee: your local habit name, notes, and history stay strictly on this device. Only the numeric progress % (0–100%) is transmitted when you sync.",
+                    "Only your progress percentage is shared. Habit names, notes and history stay on this device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

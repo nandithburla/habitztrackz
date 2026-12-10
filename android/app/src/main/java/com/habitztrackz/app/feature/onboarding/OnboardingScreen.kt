@@ -167,14 +167,14 @@ fun OnboardingScreen(
                         OnboardingHero(
                             icon = Icons.Rounded.CloudOff,
                             title = "Welcome to HabitzTrackz",
-                            body = "Build lasting habits with zero accounts, zero tracking, and zero cloud lock-in. Everything you track lives securely on your Android device and works 100% offline."
+                            body = "Build lasting habits. No account and no tracking: your data stays on your phone and works offline."
                         )
                         Spacer(Modifier.height(16.dp))
                         HabitzCard {
-                            Text("What stays strictly local:", style = MaterialTheme.typography.titleSmall)
+                            Text("Stored only on your phone:", style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "• All personal habits, schedules, and history\n• Daily journal entries, moods, and photos\n• Analytics, streaks, and achievements\n• Optional online Social Challenges share only progress %",
+                                "• Habits, schedules and history\n• Journal entries, moods and photos\n• Analytics, streaks and achievements",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -184,7 +184,7 @@ fun OnboardingScreen(
                         OnboardingHero(
                             icon = Icons.Rounded.AutoGraph,
                             title = "Flexible Habit Engine",
-                            body = "Track Yes/No checklists, measurable targets, timed durations, quit streaks, and daily limits. Streaks understand your real schedule so rest days never break momentum."
+                            body = "Yes/No, measurable, timed, quit and limit habits. Streaks follow your schedule, so rest days never break them."
                         )
                         Spacer(Modifier.height(16.dp))
                         HabitzCard {
@@ -205,7 +205,7 @@ fun OnboardingScreen(
                         OnboardingHero(
                             icon = Icons.Rounded.Shield,
                             title = "Built for Privacy & Control",
-                            body = "Protect your habits with Biometric or Device PIN lock, keep private habit names hidden on the lock screen, and create password-encrypted JSON backups anytime."
+                            body = "Lock the app with your fingerprint, face or PIN, and keep password-encrypted backups."
                         )
                         Spacer(Modifier.height(16.dp))
                         HabitzCard {
@@ -229,7 +229,7 @@ fun OnboardingScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Permissions (notifications, exact alarms, backup folders) are requested only when you choose to use those features.",
+                                "Permissions are requested only when you use the feature that needs them.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -239,7 +239,7 @@ fun OnboardingScreen(
                         Text("Create Your Local Profile", style = MaterialTheme.typography.headlineMedium)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "One local profile per device — completely optional and editable anytime.",
+                            "Optional. You can change it anytime.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -300,7 +300,7 @@ fun OnboardingScreen(
                             Spacer(Modifier.height(12.dp))
                             Text("Habit-Day Starts At", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Night owl? Set 3 AM or 4 AM so late check-ins count for today.",
+                                "If you stay up late, choose 3 or 4 AM so late check-ins count for the right day.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

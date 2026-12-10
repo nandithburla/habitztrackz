@@ -205,7 +205,7 @@ fun JournalScreen(
                     EmptyStateCard(
                         icon = Icons.Rounded.Book,
                         title = "Capture your daily reflections",
-                        description = "Record your mood, tags, compressed photos, and habit-specific notes privately on your device.",
+                        description = "Record your mood, tags, photos and notes. Entries stay on this device.",
                         actionLabel = "Write Today's Entry",
                         onAction = { editingDate = LocalDate.now() }
                     )

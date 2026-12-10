@@ -283,7 +283,7 @@ fun AboutUpdatesScreen(
             HabitzCard {
                 Text("How updates are verified", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Updates are downloaded only from the official GitHub release over HTTPS. Before Android's installer opens, HabitzTrackz checks the file's SHA-256 checksum, its package name and version, and that it is signed with the same certificate as this app. Nothing installs without your confirmation, and your data stays on this device.",
+                    "Updates come only from the official GitHub release. The file's checksum, package and signature are verified before Android's installer opens, and nothing installs without your confirmation.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (state.trustedCertFingerprint.isNotBlank()) {

@@ -391,7 +391,7 @@ fun HabitHistoryScreen(
                 EmptyStateCard(
                     icon = Icons.Rounded.History,
                     title = "No history recorded yet",
-                    description = "Completed, partial, and skipped occurrences will appear here with their original historical targets preserved."
+                    description = "Completed, partial and skipped days will appear here."
                 )
             }
         } else {

@@ -440,7 +440,7 @@ private fun YearlyHeatmapSection(state: CalendarUiState, onSelect: (LocalDate) -
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("52-Week Consistency Heatmap", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Tap any cell to inspect that day's summary and journal entry.",
+            "Tap a day to see its summary and journal entry.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

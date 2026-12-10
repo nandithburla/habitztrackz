@@ -318,7 +318,7 @@ fun DashboardScreen(
                     EmptyStateCard(
                         icon = Icons.Rounded.Add,
                         title = "No habits scheduled yet",
-                        description = "Create your first Yes/No, measurable, timed, quit, or limit habit. Everything works completely offline.",
+                        description = "Tap + to create your first habit, or tap the mic and tell the assistant.",
                         actionLabel = "Create First Habit",
                         onAction = onCreateHabit
                     )
@@ -678,7 +678,7 @@ private fun DashboardTemplateDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Select a preset template and toggle dashboard sections. Full drag-and-drop editing arrives in V1.1.",
+                    "Choose a layout and the sections to show.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

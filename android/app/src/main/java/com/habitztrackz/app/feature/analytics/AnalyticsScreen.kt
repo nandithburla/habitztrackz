@@ -162,7 +162,7 @@ fun AnalyticsScreen(
                 EmptyStateCard(
                     icon = Icons.Rounded.AutoGraph,
                     title = "No analytics yet",
-                    description = "Once you create and log habits, completion rates, streaks, weekday patterns, and CSV reports will appear here."
+                    description = "Create and log habits to see completion rates, streaks and trends here."
                 )
             }
             return@Scaffold

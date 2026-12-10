@@ -446,8 +446,8 @@ fun SettingsScreen(
                 HabitzCard {
                     SettingsNavRow(Icons.Rounded.HelpOutline, "Help & Support", "Offline usage, widgets, backup tips", { onOpenLegal("help") })
                     SettingsNavRow(Icons.Rounded.Info, "Open-Source Licences", "Kotlin, Jetpack Compose, Room, Hilt, Retrofit", { onOpenLegal("licences") })
-                    SettingsNavRow(Icons.Rounded.VerifiedUser, "Privacy Policy", "Zero tracking, local-first storage guarantee", { onOpenLegal("privacy") })
-                    SettingsNavRow(Icons.Rounded.Info, "Terms of Use", "APK distribution & honour-based social rules", { onOpenLegal("terms") })
+                    SettingsNavRow(Icons.Rounded.VerifiedUser, "Privacy Policy", "What stays on your phone and what is shared", { onOpenLegal("privacy") })
+                    SettingsNavRow(Icons.Rounded.Info, "Terms of Use", "Using HabitzTrackz", { onOpenLegal("terms") })
                     SettingsNavRow(Icons.Rounded.RestartAlt, "Reset Preferences", "Restore default UI & reminder preferences", { showResetConfirm = true })
                 }
             }
@@ -537,7 +537,7 @@ fun PrivacySecurityScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Biometric & Device PIN Lock", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Require biometrics or device credential every time HabitzTrackz opens. Widgets automatically show a generic locked state while locked.",
+                            "Ask for your fingerprint, face or PIN each time the app opens. Widgets hide their content while locked.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -567,7 +567,7 @@ fun PrivacySecurityScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Hide habit names on lock screen", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Enabled by default. Lock-screen notifications display generic reminder text instead of private habit titles.",
+                            "Lock-screen reminders show generic text instead of habit names.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -623,7 +623,7 @@ fun NotificationSettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Note: Android Doze mode and OEM battery savers may delay background alarms on some devices. HabitzTrackz uses AlarmManager with exact alarms when permitted, but cannot guarantee delivery in every system power state.",
+                    "Battery savers on some phones can delay reminders. For the most reliable timing, allow exact alarms and turn off battery optimization for HabitzTrackz.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -787,7 +787,7 @@ fun BackupRestoreScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Important: App-private backups are deleted by Android if you clear app data or uninstall HabitzTrackz. Link an external backup folder below to keep copies outside app storage.",
+                    "Backups stored in the app are deleted if you clear its data or uninstall it. Link an external folder to keep copies safe.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -846,7 +846,7 @@ fun BackupRestoreScreen(
             HabitzCard {
                 Text("Restore from Backup", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Backups are validated before restoring. Choose Merge (keep existing data) or Replace (delete current data first). A safety copy of your current data is always saved on this device before anything changes.",
+                    "Backups are checked before restoring. Merge keeps your current data; Replace deletes it first. A safety copy is always saved before anything changes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -995,11 +995,12 @@ fun LegalInfoScreen(
 ) {
     val (title, body) = when (docType) {
         "help" -> "Help & Support" to """
-            • Offline-First Guarantee: All personal habits, schedules, streaks, analytics, achievements, and journal entries run 100% locally in your device's Room SQLite database.
-            • Streaks & Rest Days: Streaks are computed strictly over scheduled occurrences. Unscheduled weekdays and paused periods never break your streak.
-            • Backups: Automatic daily snapshots retain the latest 7 files inside app storage (lost on uninstall). Link an external backup folder or export password-encrypted AES-256-GCM backups for permanent safekeeping.
-            • Widgets: Add the Compact (2×2) or Daily List (4×3) widget from your launcher. When Biometric Lock is active, widgets show a private locked state until you unlock the app.
-            • Support: Contact support@habitztrackz.app or visit habitztrackz.app.
+            • Your data: Habits, check-ins, journal entries and photos are stored only on this phone and work offline.
+            • Streaks: Only scheduled days count. Rest days and paused periods never break a streak.
+            • Assistant: Tap the mic on the home screen to create habits, add reminders or mark habits done by voice or text.
+            • Backups: The app keeps the last 7 daily backups. They are deleted if you uninstall, so link an external folder or export an encrypted backup to keep copies.
+            • Widgets: Add the Compact or Daily List widget from your home screen. They hide their content while the app is locked.
+            • Support: Report problems at github.com/nandithburla/habitztrackz/issues. Website: habitztrackz.vercel.app
         """.trimIndent()
         "licences" -> "Open-Source Licences" to """
             HabitzTrackz is built with open-source libraries including:
@@ -1010,17 +1011,18 @@ fun LegalInfoScreen(
             • Coil Image Loader (Apache 2.0)
         """.trimIndent()
         "privacy" -> "Privacy Policy" to """
-            HabitzTrackz is designed around local-first data sovereignty.
-            1. Personal Data Stays Local: Habit titles, descriptions, check-in records, journal text, moods, tags, photos, and analytics never leave your device unless you explicitly export a backup file.
-            2. No Accounts or Tracking: No email sign-up, no analytics telemetry, no third-party advertising SDKs, and no mandatory cloud sync.
-            3. Optional Social Challenges: If you opt into an online Social Challenge, only an anonymous random participant ID, your chosen display name, and numeric progress percentages (0–100%) for your linked habit are sent to the challenge server.
-            4. Optional APK Update Checks: Fetches only the public release version manifest.
+            1. Stored on your phone: Habits, check-ins, journal entries, moods, tags, photos and analytics stay on this device unless you export a backup.
+            2. No accounts or tracking: No sign-up, no analytics, no advertising.
+            3. Assistant (optional): When you use it, your messages, your device's local time and your habit names are sent to the HabitzTrackz server and an AI provider through OpenRouter to understand your request. HabitzTrackz does not store them. History, notes, journal and photos are never sent.
+            4. Social challenges (optional): Only a random participant ID, your chosen display name and your progress percentage are sent.
+            5. Update checks: The app downloads a public version file from GitHub. No personal data is sent.
         """.trimIndent()
         else -> "Terms of Use" to """
-            1. Direct APK Distribution: HabitzTrackz is provided as a signed Android APK via habitztrackz.app. Always verify downloads through the built-in update verifier or official website.
-            2. User Data Responsibility: Because personal habit data is stored exclusively on your device without cloud sync, you are responsible for keeping external backups if you switch devices or uninstall the app.
-            3. Social Challenges: Online challenges are honour-based competitions built on self-reported progress percentages and are not cheat-proof.
-            4. Reminders: Delivery of notifications and alarms depends on Android OS power management and user permissions.
+            1. Downloads: HabitzTrackz is distributed as a signed APK from habitztrackz.vercel.app and GitHub Releases. Install updates only through the app or the official website.
+            2. Your data: Your data is stored only on your phone, so keep a backup before you switch phones or uninstall.
+            3. Assistant: AI replies can be wrong. Check habits and reminders it creates.
+            4. Social challenges: Progress is self-reported.
+            5. Reminders: Delivery depends on Android's power management and the permissions you allow.
         """.trimIndent()
     }
 
