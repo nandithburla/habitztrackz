@@ -451,7 +451,7 @@ private fun HabitMonthCalendar(records: List<HabitRecord>, startDate: java.time.
 
     HabitzCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { month = month.minusMonths(1) }, enabled = month.atEndOfMonth() >= startDate) {
+            IconButton(onClick = { month = month.minusMonths(1) }, enabled = month.atDay(1).isAfter(startDate)) {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month")
             }
             Text(
