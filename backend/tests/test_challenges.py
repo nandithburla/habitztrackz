@@ -93,6 +93,12 @@ def test_join_approval_flow(client):
     joined = join(client, created["invite_code"])
     jtoken = joined["participant_token"]
     assert joined["challenge"]["viewer"]["role"] == "PENDING"
+    # a pending requester must not see who is in the challenge or their progress
+    assert joined["challenge"]["participants"] == []
+    pending_view = client.get(f"/api/v1/challenges/{cid}", headers=auth(jtoken)).json()
+    assert pending_view["viewer"]["role"] == "PENDING"
+    assert pending_view["participants"] == []
+    assert pending_view["pending_join_requests"] == []
 
     # pending requester cannot submit progress or approve itself
     assert (

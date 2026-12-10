@@ -23,7 +23,7 @@ To test against PostgreSQL locally: `docker compose up -d postgres` and set
 | POST | `` | anyone (rate-limited) → returns invite code + creator token once |
 | POST | `/preview` | anyone with invite code (rate-limited) |
 | POST | `/join` | anyone with invite code → pending request + token once |
-| GET | `/{id}` | participant / pending requester |
+| GET | `/{id}` | participant (full leaderboard) / pending or rejected requester (summary and own status only) |
 | POST | `/{id}/join-requests/{rid}/decision` | creator |
 | DELETE | `/{id}/participants/{pid}` | creator (others) or self (leave / withdraw) |
 | POST | `/{id}/progress` | participant — one per day, no backdating |
