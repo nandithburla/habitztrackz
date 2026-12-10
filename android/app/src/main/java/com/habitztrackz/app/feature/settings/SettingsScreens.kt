@@ -183,6 +183,10 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.updateHideLockScreenNames(hide)
     }
 
+    fun setBlockScreenshots(block: Boolean) = viewModelScope.launch {
+        preferencesRepository.updateBlockScreenshots(block)
+    }
+
     fun updateProfileNames(displayName: String, socialDisplayName: String) = viewModelScope.launch {
         val current = habitRepository.ensureLocalProfile()
         habitRepository.saveProfile(
@@ -435,7 +439,7 @@ fun SettingsScreen(
 
             item {
                 HabitzCard {
-                    SettingsNavRow(Icons.Rounded.Security, "Privacy, Profile & Biometric Lock", "Local profile, app lock, lock-screen hiding", onOpenPrivacy)
+                    SettingsNavRow(Icons.Rounded.Security, "Privacy, Profile & Biometric Lock", "Local profile, app lock, lock-screen hiding, screenshots", onOpenPrivacy)
                     SettingsNavRow(Icons.Rounded.Notifications, "Notifications & Quiet Hours", "Snooze defaults, quiet hours, alarm permissions", onOpenNotifications)
                     SettingsNavRow(Icons.Rounded.Backup, "Backup, Restore & Storage", "Auto-backup (7 kept), AES-256 JSON, storage usage", onOpenBackup)
                     SettingsNavRow(Icons.Rounded.SystemUpdate, "About & updates", "v${BuildConfig.VERSION_NAME} · Check for updates · Release history", onOpenUpdates)
@@ -573,6 +577,18 @@ fun PrivacySecurityScreen(
                         )
                     }
                     Switch(checked = state.prefs.hideHabitNamesOnLockScreen, onCheckedChange = viewModel::setHideLockScreenNames)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Block screenshots", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Stops screenshots and screen recording, and hides the app in Recents.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = state.prefs.blockScreenshots, onCheckedChange = viewModel::setBlockScreenshots)
                 }
             }
         }

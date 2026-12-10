@@ -2,6 +2,7 @@ package com.habitztrackz.app.feature.assistant
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.speech.tts.UtteranceProgressListener
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,7 +43,11 @@ data class AssistantUiState(
     val speakReplies: Boolean = true,
     val use24Hour: Boolean = false,
     /** null while checking or when the server could not be reached. */
-    val available: Boolean? = null
+    val available: Boolean? = null,
+    /** Voices to choose from, best first. Empty until speech is ready. */
+    val voices: List<VoiceOption> = emptyList(),
+    /** Saved voice name; empty means automatic (the best voice). */
+    val selectedVoice: String = ""
 )
 
 @HiltViewModel
@@ -58,19 +63,23 @@ class AssistantViewModel @Inject constructor(
     private val items = MutableStateFlow<List<ChatItem>>(emptyList())
     private val sending = MutableStateFlow(false)
     private val available = MutableStateFlow<Boolean?>(null)
+    private val voiceOptions = MutableStateFlow<List<VoiceOption>>(emptyList())
     private val habits: StateFlow<List<Habit>> =
         habitRepository.observeActiveHabits().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val uiState: StateFlow<AssistantUiState> = combine(
-        items, sending, available, preferencesRepository.preferencesFlow
-    ) { list, isSending, isAvailable, prefs ->
+        items, sending, available, preferencesRepository.preferencesFlow, voiceOptions
+    ) { list, isSending, isAvailable, prefs, voices ->
+        savedVoice = prefs.assistantVoiceName
         AssistantUiState(
             items = list,
             sending = isSending,
             consentGiven = prefs.assistantConsentGiven,
             speakReplies = prefs.assistantSpeakReplies,
             use24Hour = prefs.use24HourFormat,
-            available = isAvailable
+            available = isAvailable,
+            voices = voices,
+            selectedVoice = prefs.assistantVoiceName
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AssistantUiState())
 
@@ -82,6 +91,8 @@ class AssistantViewModel @Inject constructor(
     private var ttsReady = false
     private var voiceConversation = false
     private var listenAfterSpeaking = false
+    @Volatile private var savedVoice = ""
+    private var onTtsReady: (() -> Unit)? = null
 
     init {
         viewModelScope.launch { available.value = assistantRepository.isAvailable() }
@@ -94,6 +105,20 @@ class AssistantViewModel @Inject constructor(
     fun setSpeakReplies(enabled: Boolean) {
         if (!enabled) tts?.stop()
         viewModelScope.launch { preferencesRepository.updateAssistantSpeakReplies(enabled) }
+    }
+
+    /** Called when the voice picker opens: starts speech so the list of voices can load. */
+    fun loadVoices() = ensureTts()
+
+    /** Saves the voice (empty = automatic) and plays a short sample with it. */
+    fun chooseVoice(name: String) {
+        savedVoice = name
+        viewModelScope.launch { preferencesRepository.updateAssistantVoice(name) }
+        tts?.let { applyVoice(it) }
+        listenAfterSpeaking = false
+        if (ttsReady) tts?.speak(VoicePicker.SAMPLE, TextToSpeech.QUEUE_FLUSH, null, "sample")
+        else onTtsReady = { tts?.speak(VoicePicker.SAMPLE, TextToSpeech.QUEUE_FLUSH, null, "sample") }
+        ensureTts()
     }
 
     fun newConversation() {
@@ -162,7 +187,7 @@ class AssistantViewModel @Inject constructor(
         tts = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
-                tts?.language = Locale.getDefault()
+                tts?.let { applyVoice(it) }
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) = afterSpeaking()
@@ -170,8 +195,34 @@ class AssistantViewModel @Inject constructor(
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) = afterSpeaking()
                 })
+                onTtsReady?.invoke()
+                onTtsReady = null
             }
         }
+    }
+
+    /** Uses the saved voice, or the best-sounding installed one, at a natural pace. */
+    private fun applyVoice(engine: TextToSpeech) {
+        val locale = Locale.getDefault()
+        val available: List<Voice> = runCatching { engine.voices?.toList().orEmpty() }.getOrDefault(emptyList())
+        val infos = available.map {
+            VoiceInfo(
+                name = it.name,
+                language = it.locale.language,
+                country = it.locale.country,
+                quality = it.quality,
+                requiresNetwork = it.isNetworkConnectionRequired,
+                notInstalled = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features.orEmpty()
+            )
+        }
+        voiceOptions.value = VoicePicker.options(infos, locale)
+        val best = VoicePicker.choose(infos, savedVoice, locale)
+        val voice = best?.let { b -> available.firstOrNull { it.name == b.name } }
+        if (voice == null || runCatching { engine.setVoice(voice) }.getOrDefault(TextToSpeech.ERROR) != TextToSpeech.SUCCESS) {
+            engine.language = locale
+        }
+        engine.setSpeechRate(0.95f)
+        engine.setPitch(1.0f)
     }
 
     private fun afterSpeaking() {
@@ -188,7 +239,9 @@ class AssistantViewModel @Inject constructor(
             afterSpeaking()
             return
         }
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply-${ids.get()}")
+        val spoken = VoicePicker.cleanForSpeech(text)
+        if (spoken.isEmpty()) { afterSpeaking(); return }
+        engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "reply-${ids.get()}")
     }
 
     override fun onCleared() {

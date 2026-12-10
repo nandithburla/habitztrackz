@@ -60,7 +60,7 @@ The V1.0 feature modules were reviewed and kept, with no rewrites or removals:
 ### Medium
 | # | Finding | Status |
 |---|---|---|
-| M1 | No relock timeout. Widgets showed habit content while the app was locked or in the background. | ✅ Grace period options 0/30/60/300 s, default 30 s. Widgets show a generic "locked" view. `FLAG_SECURE` is set while the lock is on. |
+| M1 | No relock timeout. Widgets showed habit content while the app was locked or in the background. | ✅ Grace period options 0/30/60/300 s, default 30 s. Widgets show a generic "locked" view. `FLAG_SECURE` is now an optional "Block screenshots" setting, off by default (v1.1.1). |
 | M2 | Ended challenges were never purged. | ✅ Challenges end on termination or at their end date, and results are purged 7 days later through throttled lazy maintenance. |
 | M3 | No creator transfer. A creator leaving would orphan the challenge. | ✅ Added `transfer-creator`. The creator must transfer before leaving. |
 | M4 | Backup import accepted arbitrarily large files. | ✅ 150 MB per file and 20 MB per photo. Item counts and structure are validated before any write. |

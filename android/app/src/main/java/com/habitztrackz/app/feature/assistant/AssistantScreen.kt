@@ -35,6 +35,14 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -93,6 +101,7 @@ fun AssistantScreen(
     val listState = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var showVoices by rememberSaveable { mutableStateOf(false) }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -134,6 +143,9 @@ fun AssistantScreen(
                                 contentDescription = if (state.speakReplies) "Stop reading replies aloud" else "Read replies aloud"
                             )
                         }
+                        IconButton(onClick = { viewModel.loadVoices(); showVoices = true }) {
+                            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = "Choose voice")
+                        }
                         IconButton(onClick = viewModel::newConversation, enabled = state.items.isNotEmpty()) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "New conversation")
                         }
@@ -143,6 +155,14 @@ fun AssistantScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { pad ->
+        if (showVoices) {
+            VoiceDialog(
+                voices = state.voices,
+                selected = state.selectedVoice,
+                onSelect = viewModel::chooseVoice,
+                onDismiss = { viewModel.interrupt(); showVoices = false }
+            )
+        }
         when (state.consentGiven) {
             null -> Box(Modifier.fillMaxSize().padding(pad))
             false -> ConsentCard(Modifier.padding(pad), onAgree = viewModel::giveConsent, onDecline = onBack)
@@ -181,6 +201,62 @@ fun AssistantScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceDialog(
+    voices: List<VoiceOption>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Assistant voice") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "Tap a voice to hear it. Automatic uses the best voice on your phone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                VoiceRow("Automatic (best voice)", selected.isBlank()) { onSelect("") }
+                if (voices.isEmpty()) {
+                    Text("Loading voices…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+                }
+                voices.forEach { v -> VoiceRow(v.label, selected == v.name) { onSelect(v.name) } }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "For more natural voices, install them from your phone's text-to-speech settings (Speech Services by Google › Install voice data).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        dismissButton = {
+            TextButton(onClick = {
+                try {
+                    context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: ActivityNotFoundException) {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }) { Text("More voices") }
+        }
+    )
+}
+
+@Composable
+private fun VoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

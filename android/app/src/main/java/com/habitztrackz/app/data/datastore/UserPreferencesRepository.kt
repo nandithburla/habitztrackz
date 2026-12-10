@@ -51,7 +51,11 @@ data class UserPreferences(
     val socialServerBaseUrl: String = "",
     /** The user agreed that assistant messages are sent to the HabitzTrackz server and an AI provider. */
     val assistantConsentGiven: Boolean = false,
-    val assistantSpeakReplies: Boolean = true
+    val assistantSpeakReplies: Boolean = true,
+    /** Blocks screenshots, screen recording and the Recents preview. Off by default. */
+    val blockScreenshots: Boolean = false,
+    /** Text-to-speech voice for assistant replies; empty picks the best available voice. */
+    val assistantVoiceName: String = ""
 )
 
 @Singleton
@@ -85,6 +89,8 @@ class UserPreferencesRepository @Inject constructor(
         val SOCIAL_BASE_URL = stringPreferencesKey("social_server_base_url")
         val ASSISTANT_CONSENT = booleanPreferencesKey("assistant_consent_given")
         val ASSISTANT_SPEAK = booleanPreferencesKey("assistant_speak_replies")
+        val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
+        val ASSISTANT_VOICE = stringPreferencesKey("assistant_voice_name")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
@@ -114,7 +120,9 @@ class UserPreferencesRepository @Inject constructor(
             checkUpdatesOnStartup = prefs[Keys.CHECK_UPDATES] ?: true,
             socialServerBaseUrl = prefs[Keys.SOCIAL_BASE_URL] ?: "",
             assistantConsentGiven = prefs[Keys.ASSISTANT_CONSENT] ?: false,
-            assistantSpeakReplies = prefs[Keys.ASSISTANT_SPEAK] ?: true
+            assistantSpeakReplies = prefs[Keys.ASSISTANT_SPEAK] ?: true,
+            blockScreenshots = prefs[Keys.BLOCK_SCREENSHOTS] ?: false,
+            assistantVoiceName = prefs[Keys.ASSISTANT_VOICE] ?: ""
         )
     }
 
@@ -156,6 +164,8 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun updateSocialServerUrl(url: String) = edit { it[Keys.SOCIAL_BASE_URL] = url.trim() }
     suspend fun updateAssistantConsent(given: Boolean) = edit { it[Keys.ASSISTANT_CONSENT] = given }
     suspend fun updateAssistantSpeakReplies(enabled: Boolean) = edit { it[Keys.ASSISTANT_SPEAK] = enabled }
+    suspend fun updateBlockScreenshots(enabled: Boolean) = edit { it[Keys.BLOCK_SCREENSHOTS] = enabled }
+    suspend fun updateAssistantVoice(name: String) = edit { it[Keys.ASSISTANT_VOICE] = name }
 
     suspend fun resetAllPreferences() {
         context.userPreferencesDataStore.edit { it.clear() }

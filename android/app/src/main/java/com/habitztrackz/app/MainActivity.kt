@@ -57,7 +57,7 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             preferencesRepository.preferencesFlow.collect { prefs ->
                 latestPrefs = prefs
-                applySecureWindow(prefs.biometricLockEnabled)
+                applySecureWindow(prefs.blockScreenshots)
             }
         }
 
@@ -137,7 +137,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** With the lock enabled, keep app content out of the Recents preview and screenshots. */
+    /** Only when the user turns on "Block screenshots": keeps app content out of screenshots and Recents. */
     private fun applySecureWindow(enabled: Boolean) {
         if (enabled) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

@@ -15,7 +15,7 @@ This document covers the scope, the threat model, the controls in place, and the
 | Control | Implementation |
 |---|---|
 | App lock | AndroidX Biometric with device-credential fallback, using API-correct authenticators. The app is locked at every process start. Relock grace period: 0, 30, 60 or 300 s, failing closed if the clock goes backwards. Content is composed only after unlock. An opaque lock screen covers the app on relock. |
-| Screen privacy | `FLAG_SECURE` while the lock is on, which blocks screenshots and recents thumbnails. Widgets show a generic locked view when the lock is on and the app is locked or in the background. |
+| Screen privacy | Screenshots are allowed by default. The optional "Block screenshots" setting turns on `FLAG_SECURE`, which blocks screenshots, screen recording and Recents thumbnails. Widgets show a generic locked view when the lock is on and the app is locked or in the background. |
 | Keystore | AES-256-GCM key `habitztrackz_social_credentials_v1`, non-exportable, randomized IVs. It encrypts participant tokens and the external-backup password. |
 | Backups | HTZENC2: PBKDF2-HMAC-SHA256 at 310k iterations, AES-256-GCM, magic prefix bound as AAD, minimum 8-character password. Copies to external folders are always encrypted. Imports are capped at 150 MB, 20 MB per photo, and bounded item counts. Structure is validated before writing. Photo names are whitelisted and checked against a canonical path. Image magic bytes are checked. |
 | Network | `network_security_config`: system CAs only, cleartext disabled. Social API base URL must be https (enforced at build time). Logging interceptor runs only in debug builds and redacts the token header. |

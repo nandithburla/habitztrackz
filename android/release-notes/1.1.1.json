@@ -1,0 +1,16 @@
+{
+  "summary": "A more natural assistant voice, and screenshots are allowed again.",
+  "whats_new": [
+    "The assistant now speaks with the most natural voice on your phone, matched to your language and region",
+    "Choose your own voice: tap the voice icon at the top of the assistant and tap a voice to hear it",
+    "Replies are read more naturally, without emoji or symbols being spoken",
+    "New setting: Settings › Privacy, Profile & Biometric Lock › Block screenshots, off by default. Turn it on to stop screenshots and screen recording and hide the app in Recents"
+  ],
+  "bug_fixes": [
+    "Screenshots no longer fail when App Lock is on"
+  ],
+  "security": [
+    "App Lock still asks for your fingerprint, face or PIN; screenshot blocking is now a separate choice"
+  ],
+  "mandatory": false
+}

@@ -93,7 +93,7 @@ Run these on a physical phone, ideally one on Android 9/10 and one on Android 14
 | D2 | Schedules (daily, weekdays, weekly target, interval, specific dates). Edit a schedule | Streaks and history follow the schedule version |
 | D3 | Calendar, heatmaps, analytics, achievements, CSV export | Correct numbers; CSV opens in a spreadsheet |
 | D4 | Journal with a photo, mood and tags | Saved; photo compressed |
-| D5 | Enable the biometric lock. Cold start | The lock appears before any content. Recents thumbnail is blank. A screenshot is blocked |
+| D5 | Enable the biometric lock. Cold start | The lock appears before any content. A screenshot works. With "Block screenshots" on, the Recents thumbnail is blank and a screenshot is blocked |
 | D6 | Lock grace 30 s: background for 10 s, then 40 s | No relock at 10 s; relock at 40 s |
 | D7 | Lock on Android 9/10 with PIN only (no fingerprint) | The PIN prompt works; no crash (fix H1) |
 | D8 | Widgets while locked or backgrounded | Generic locked view only |
