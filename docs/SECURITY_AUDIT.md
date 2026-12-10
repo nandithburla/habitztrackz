@@ -38,7 +38,7 @@ Each of the 20 backend requirements is listed below with how it is met.
 | 8. Validation | Pydantic models enforce length limits and strip control characters. Dates are validated, with a maximum duration of 365 days. Participants are capped at 50 and pending requests at 100. |
 | 9. Duplicate and backdated progress | `UNIQUE(participant_id, day)` returns 409. The accepted window is [today − 1, today + 1]. A day earlier than the last submission is rejected. |
 | 10. One contribution per day | Enforced by the same unique constraint; the app also syncs at most once per day. |
-| 11. Leaderboard | Ranked server-side by progress, ties share a rank. Shows display names only. |
+| 11. Leaderboard | Ranked server-side by progress, ties share a rank. Shows display names only, and only to approved participants: pending and rejected requesters see the summary and their own status. |
 | 12. Termination | Creator-only. Sets `ended_at` and `purge_after`. |
 | 13. Creator transfer | Creator-only, to an approved participant. |
 | 14. 7-day retention | `purge_after = ended_at + 7 days`. Maintenance runs lazily, at most every 10 minutes. |

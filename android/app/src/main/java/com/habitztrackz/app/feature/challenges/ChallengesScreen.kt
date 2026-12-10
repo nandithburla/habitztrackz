@@ -564,7 +564,15 @@ fun ChallengesScreen(
                             }
 
                             Spacer(Modifier.height(10.dp))
-                            Text("Leaderboard (${sc.participants.size})", style = MaterialTheme.typography.titleSmall)
+                            if (sc.membership == SocialMembership.PENDING) {
+                                Text(
+                                    "The leaderboard becomes visible once the host approves your request.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text("Leaderboard (${sc.participants.size})", style = MaterialTheme.typography.titleSmall)
+                            }
                             Spacer(Modifier.height(4.dp))
                             sc.participants.forEachIndexed { idx, p ->
                                 Row(

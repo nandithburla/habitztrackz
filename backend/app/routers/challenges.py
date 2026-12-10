@@ -5,7 +5,8 @@ Authentication model (no accounts):
   * Creating or joining a challenge returns a per-challenge `participant_token` (256-bit random) exactly once.
   * Every subsequent call sends it as `X-Participant-Token`. The server stores only its SHA-256 hash.
   * Creator-only operations require the token of the participant currently holding the creator role.
-  * Leaderboards are visible only to approved participants and pending requesters of that challenge.
+  * Leaderboards (display names and progress) are visible only to approved participants of that challenge.
+    Pending and rejected requesters see the challenge summary and their own status, never other members.
 """
 
 import uuid
@@ -160,7 +161,9 @@ def _leaderboard(ch: SocialChallengeModel) -> list[ParticipantOut]:
 
 
 def _detail(ch: SocialChallengeModel, viewer: Viewer) -> ChallengeDetailResponse:
-    show_board = viewer.is_member or (viewer.request is not None and viewer.request.status == "PENDING")
+    # Only approved participants may see other members' names and progress. Anyone holding the invite code
+    # can file a join request, so pending requesters must not learn who is in the challenge.
+    show_board = viewer.is_member
     pending = []
     if viewer.is_creator:
         pending = [
