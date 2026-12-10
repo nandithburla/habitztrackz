@@ -25,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.habitztrackz.app.feature.assistant.AssistantScreen
 import com.habitztrackz.app.feature.achievements.AchievementsScreen
 import com.habitztrackz.app.feature.analytics.AnalyticsScreen
 import com.habitztrackz.app.feature.calendar.CalendarScreen
@@ -57,6 +58,7 @@ object Routes {
     const val HABIT_HISTORY = "habit_history/{habitId}"
     const val ACHIEVEMENTS = "achievements"
     const val SETTINGS = "settings"
+    const val ASSISTANT = "assistant"
     const val SETTINGS_PRIVACY = "settings/privacy"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_BACKUP = "settings/backup"
@@ -164,7 +166,15 @@ fun HabitzRootScaffold(
                     onOpenHabitDetail = { id -> navController.navigate("habit_detail/$id") },
                     onOpenAchievements = { navController.navigate(Routes.ACHIEVEMENTS) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) }
+                    onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) },
+                    onOpenAssistant = { navController.navigate(Routes.ASSISTANT) }
+                )
+            }
+            composable(Routes.ASSISTANT) {
+                AssistantScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenHabit = { id -> navController.navigate("habit_detail/$id") },
+                    onEditHabit = { id -> navController.navigate("edit_habit/$id") }
                 )
             }
 

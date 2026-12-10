@@ -48,7 +48,10 @@ data class UserPreferences(
     val externalBackupPasswordEnc: String? = null,
     val hasCreatedManualBackup: Boolean = false,
     val checkUpdatesOnStartup: Boolean = true,
-    val socialServerBaseUrl: String = ""
+    val socialServerBaseUrl: String = "",
+    /** The user agreed that assistant messages are sent to the HabitzTrackz server and an AI provider. */
+    val assistantConsentGiven: Boolean = false,
+    val assistantSpeakReplies: Boolean = true
 )
 
 @Singleton
@@ -80,6 +83,8 @@ class UserPreferencesRepository @Inject constructor(
         val HAS_MANUAL_BACKUP = booleanPreferencesKey("has_created_manual_backup")
         val CHECK_UPDATES = booleanPreferencesKey("check_updates_on_startup")
         val SOCIAL_BASE_URL = stringPreferencesKey("social_server_base_url")
+        val ASSISTANT_CONSENT = booleanPreferencesKey("assistant_consent_given")
+        val ASSISTANT_SPEAK = booleanPreferencesKey("assistant_speak_replies")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.userPreferencesDataStore.data.map { prefs ->
@@ -107,7 +112,9 @@ class UserPreferencesRepository @Inject constructor(
             externalBackupPasswordEnc = prefs[Keys.EXTERNAL_BACKUP_PASSWORD],
             hasCreatedManualBackup = prefs[Keys.HAS_MANUAL_BACKUP] ?: false,
             checkUpdatesOnStartup = prefs[Keys.CHECK_UPDATES] ?: true,
-            socialServerBaseUrl = prefs[Keys.SOCIAL_BASE_URL] ?: ""
+            socialServerBaseUrl = prefs[Keys.SOCIAL_BASE_URL] ?: "",
+            assistantConsentGiven = prefs[Keys.ASSISTANT_CONSENT] ?: false,
+            assistantSpeakReplies = prefs[Keys.ASSISTANT_SPEAK] ?: true
         )
     }
 
@@ -147,6 +154,8 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun markManualBackupCreated() = edit { it[Keys.HAS_MANUAL_BACKUP] = true }
     suspend fun updateCheckUpdatesOnStartup(enabled: Boolean) = edit { it[Keys.CHECK_UPDATES] = enabled }
     suspend fun updateSocialServerUrl(url: String) = edit { it[Keys.SOCIAL_BASE_URL] = url.trim() }
+    suspend fun updateAssistantConsent(given: Boolean) = edit { it[Keys.ASSISTANT_CONSENT] = given }
+    suspend fun updateAssistantSpeakReplies(enabled: Boolean) = edit { it[Keys.ASSISTANT_SPEAK] = enabled }
 
     suspend fun resetAllPreferences() {
         context.userPreferencesDataStore.edit { it.clear() }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.habitztrackz.app.BuildConfig
 import com.habitztrackz.app.data.local.db.HabitzDatabase
+import com.habitztrackz.app.data.remote.AssistantApi
 import com.habitztrackz.app.data.remote.SocialChallengeApi
 import dagger.Module
 import dagger.Provides
@@ -79,4 +80,18 @@ object AppModules {
     @Singleton
     fun provideSocialChallengeApi(retrofit: Retrofit): SocialChallengeApi =
         retrofit.create(SocialChallengeApi::class.java)
+
+    /** The assistant may wait for a free-tier server to wake up and for the AI model, so it gets longer timeouts. */
+    @Provides
+    @Singleton
+    fun provideAssistantApi(retrofit: Retrofit, okHttpClient: OkHttpClient): AssistantApi =
+        retrofit.newBuilder()
+            .client(
+                okHttpClient.newBuilder()
+                    .readTimeout(75, TimeUnit.SECONDS)
+                    .callTimeout(90, TimeUnit.SECONDS)
+                    .build()
+            )
+            .build()
+            .create(AssistantApi::class.java)
 }

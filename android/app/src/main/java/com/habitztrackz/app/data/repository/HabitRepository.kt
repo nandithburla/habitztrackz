@@ -145,6 +145,22 @@ class HabitRepository @Inject constructor(
         return habitId
     }
 
+    /** Adds reminders to an existing habit, skipping times it already has. Returns the reminders added. */
+    suspend fun addReminders(habitId: Long, reminders: List<HabitReminder>): List<HabitReminder> {
+        val existing = db.habitReminderDao().getRemindersForHabit(habitId).map { it.hour to it.minute }.toMutableSet()
+        val added = reminders.filter { existing.add(it.hour to it.minute) }
+        added.forEach { db.habitReminderDao().insertReminder(it.copy(id = 0, habitId = habitId).toEntity()) }
+        return added
+    }
+
+    /** Marks a habit complete on [date] at its scheduled target. */
+    suspend fun completeHabitOn(habitId: Long, date: LocalDate): HabitRecord? {
+        val habit = db.habitDao().getHabitById(habitId)?.toDomain() ?: return null
+        val versions = db.habitScheduleDao().getVersionsForHabit(habitId).map { it.toDomain() }
+        val target = ScheduleEngine.resolveScheduleForDate(versions, date, habit.startDate, habit.targetValue).targetValueSnapshot
+        return updateHabitProgress(habitId, date, target, explicitComplete = true)
+    }
+
     suspend fun deleteHabit(habit: Habit) {
         db.habitDao().deleteHabit(habit.toEntity())
     }

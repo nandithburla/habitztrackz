@@ -16,6 +16,16 @@
     <!-- APK Update Installation (user-approved via Android PackageInstaller) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Voice input and spoken replies for the assistant use the phone's own speech services. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".HabitzTrackzApp"
         android:allowBackup="false"
