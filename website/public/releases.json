@@ -1,33 +1,58 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.1.0",
-    "version_code": 1001000,
+    "version_name": "1.1.1",
+    "version_code": 1001001,
     "release_date": "2026-12-10",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.0/HabitzTrackz-v1.1.0.apk",
-    "apk_size_bytes": 7260248,
-    "sha256": "20d9b9824ea7d0baee358e4bbae27c660c8e4ee77982430809b1ef3f6bbec111",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.1/HabitzTrackz-v1.1.1.apk",
+    "apk_size_bytes": 7276632,
+    "sha256": "b65a9ed18ca4762855d0ca874e68ab51aa9366cf7ba638bab563934adab63257",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "Meet your habit assistant: create habits and reminders by talking or typing.",
+      "summary": "A more natural assistant voice, and screenshots are allowed again.",
       "whats_new": [
-        "AI assistant: tap the mic on the home screen and say something like \"remind me to drink water at 8 AM\"",
-        "The assistant asks only for the habit name and reminder time, then sets everything up; customize colour, icon and more later",
-        "Add reminders to existing habits or mark habits done by voice",
-        "Replies can be read aloud, and the mic reopens when the assistant asks a question",
-        "Cleaner, more concise text throughout the app"
+        "The assistant now speaks with the most natural voice on your phone, matched to your language and region",
+        "Choose your own voice: tap the voice icon at the top of the assistant and tap a voice to hear it",
+        "Replies are read more naturally, without emoji or symbols being spoken",
+        "New setting: Settings \u203a Privacy, Profile & Biometric Lock \u203a Block screenshots, off by default. Turn it on to stop screenshots and screen recording and hide the app in Recents"
       ],
       "bug_fixes": [
-        "Help and policy pages now link to the official website and GitHub support page"
+        "Screenshots no longer fail when App Lock is on"
       ],
       "security": [
-        "AI keys stay on the server and are never part of the app; the assistant is optional and asks for consent first"
+        "App Lock still asks for your fingerprint, face or PIN; screenshot blocking is now a separate choice"
       ]
     }
   },
   "releases": [
+    {
+      "version_name": "1.1.1",
+      "version_code": 1001001,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.1.1/HabitzTrackz-v1.1.1.apk",
+      "apk_size_bytes": 7276632,
+      "sha256": "b65a9ed18ca4762855d0ca874e68ab51aa9366cf7ba638bab563934adab63257",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "A more natural assistant voice, and screenshots are allowed again.",
+        "whats_new": [
+          "The assistant now speaks with the most natural voice on your phone, matched to your language and region",
+          "Choose your own voice: tap the voice icon at the top of the assistant and tap a voice to hear it",
+          "Replies are read more naturally, without emoji or symbols being spoken",
+          "New setting: Settings \u203a Privacy, Profile & Biometric Lock \u203a Block screenshots, off by default. Turn it on to stop screenshots and screen recording and hide the app in Recents"
+        ],
+        "bug_fixes": [
+          "Screenshots no longer fail when App Lock is on"
+        ],
+        "security": [
+          "App Lock still asks for your fingerprint, face or PIN; screenshot blocking is now a separate choice"
+        ]
+      }
+    },
     {
       "version_name": "1.1.0",
       "version_code": 1001000,
