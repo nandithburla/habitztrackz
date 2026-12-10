@@ -14,8 +14,6 @@ import com.habitztrackz.app.data.datastore.UserPreferencesRepository
 import com.habitztrackz.app.data.repository.HabitRepository
 import com.habitztrackz.app.domain.engine.ScheduleEngine
 import com.habitztrackz.app.domain.engine.StreakEngine
-import com.habitztrackz.app.domain.model.DashboardStyle
-import com.habitztrackz.app.domain.model.DashboardTemplate
 import com.habitztrackz.app.domain.model.HabitRecord
 import com.habitztrackz.app.domain.model.HabitStatus
 import com.habitztrackz.app.domain.model.HabitType
@@ -150,18 +148,6 @@ class DashboardViewModel @Inject constructor(
 
     fun setSearchQuery(query: String) {
         searchQuery.value = query
-    }
-
-    fun setDashboardStyle(style: DashboardStyle) {
-        viewModelScope.launch { preferencesRepository.updateDashboardStyle(style) }
-    }
-
-    fun setDashboardTemplate(template: DashboardTemplate) {
-        viewModelScope.launch { preferencesRepository.updateDashboardTemplate(template) }
-    }
-
-    fun updateTemplateSections(showReminders: Boolean, showStats: Boolean) {
-        viewModelScope.launch { preferencesRepository.updateDashboardSections(showReminders, showStats) }
     }
 
     fun toggleComplete(item: HabitWithTodayState) {

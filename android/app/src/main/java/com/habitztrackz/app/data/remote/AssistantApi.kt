@@ -10,7 +10,7 @@ import retrofit2.http.POST
 /*
  * AI assistant API (backend/app/routers/assistant.py).
  * Sent: the conversation, the device's local time, and the user's habit names and ids, so the assistant can
- * refer to existing habits. Never sent: history, notes, journal entries or photos. The server stores nothing.
+ * refer to existing habits. Never sent: history, notes or photos. The server stores nothing.
  */
 
 @Serializable

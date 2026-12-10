@@ -448,7 +448,7 @@ fun ChallengesScreen(
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Social challenges need an internet connection. Only your display name and progress percentage are shared. Habit names, notes, journal and photos stay on this device. Progress is self-reported.",
+                            "Social challenges need an internet connection. Only your display name and progress percentage are shared. Habit names, notes and photos stay on this device. Progress is self-reported.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }

@@ -192,7 +192,6 @@ class CalendarViewModel @Inject constructor(
 @Composable
 fun CalendarScreen(
     onOpenHabitDetail: (Long) -> Unit,
-    onOpenJournalForDate: (LocalDate) -> Unit,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -252,11 +251,6 @@ fun CalendarScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
-                            OutlinedButton(onClick = { onOpenJournalForDate(summary.date) }) {
-                                Icon(Icons.Rounded.Book, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (summary.hasJournal) "Open Journal" else "Write Journal")
                             }
                         }
                     }
@@ -440,7 +434,7 @@ private fun YearlyHeatmapSection(state: CalendarUiState, onSelect: (LocalDate) -
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("52-Week Consistency Heatmap", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Tap a day to see its summary and journal entry.",
+            "Tap a day to see its summary.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

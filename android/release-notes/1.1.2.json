@@ -1,0 +1,13 @@
+{
+  "summary": "A simpler, cleaner app: fewer buttons and only what you use.",
+  "whats_new": [
+    "Removed the Journal tab",
+    "Home screen has one clean layout: the Minimal / Detailed / Template buttons and the layout button are gone",
+    "Settings is shorter: Dashboard Mode and the licences row are removed (licences are now a small link in About & updates)"
+  ],
+  "bug_fixes": [],
+  "security": [
+    "Your existing data is untouched, and backups still restore as before"
+  ],
+  "mandatory": false
+}

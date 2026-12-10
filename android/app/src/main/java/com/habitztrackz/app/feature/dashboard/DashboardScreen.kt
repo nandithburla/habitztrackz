@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -84,8 +83,6 @@ import com.habitztrackz.app.core.components.StatusPill
 import com.habitztrackz.app.core.components.formatNumber
 import com.habitztrackz.app.core.date.HabitDayClock
 import com.habitztrackz.app.core.theme.HabitzTheme
-import com.habitztrackz.app.domain.model.DashboardStyle
-import com.habitztrackz.app.domain.model.DashboardTemplate
 import com.habitztrackz.app.domain.model.HabitStatus
 import com.habitztrackz.app.domain.model.HabitType
 import com.habitztrackz.app.domain.model.HabitWithTodayState
@@ -104,7 +101,6 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showSearch by remember { mutableStateOf(false) }
-    var showDashboardConfig by remember { mutableStateOf(false) }
     var manualEntryTarget by remember { mutableStateOf<HabitWithTodayState?>(null) }
     var timerTarget by remember { mutableStateOf<HabitWithTodayState?>(null) }
 
@@ -141,9 +137,6 @@ fun DashboardScreen(
                 actions = {
                     IconButton(onClick = { showSearch = !showSearch }) {
                         Icon(Icons.Rounded.Search, contentDescription = "Search habits")
-                    }
-                    IconButton(onClick = { showDashboardConfig = true }) {
-                        Icon(Icons.Rounded.DashboardCustomize, contentDescription = "Dashboard layout")
                     }
                     IconButton(onClick = onOpenAchievements) {
                         Icon(Icons.Rounded.EmojiEvents, contentDescription = "Achievements")
@@ -222,34 +215,8 @@ fun DashboardScreen(
                 }
             }
 
-            // Dashboard Mode Switcher (Minimal / Detailed / Template)
-            item(key = "mode_chips") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DashboardStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = state.preferences.dashboardStyle == style,
-                            onClick = { viewModel.setDashboardStyle(style) },
-                            label = { Text(style.displayName) }
-                        )
-                    }
-                }
-            }
+            item(key = "hero_summary") { DetailedHeroSummary(state) }
 
-            // Hero Summary Card adapted by DashboardStyle
-            item(key = "hero_summary") {
-                when (state.preferences.dashboardStyle) {
-                    DashboardStyle.MINIMAL -> MinimalHeroSummary(state)
-                    DashboardStyle.DETAILED -> DetailedHeroSummary(state)
-                    DashboardStyle.CUSTOM_TEMPLATE -> TemplateHeroSummary(state, onCustomize = { showDashboardConfig = true })
-                }
-            }
-
-            // Upcoming reminders strip (Detailed or Template with reminders enabled)
-            val showReminders = state.preferences.dashboardStyle == DashboardStyle.DETAILED ||
-                (state.preferences.dashboardStyle == DashboardStyle.CUSTOM_TEMPLATE && state.preferences.showRemindersOnDashboard)
             val upcomingReminders = state.todayHabits
                 .filter { it.effectiveStatus != HabitStatus.COMPLETED }
                 .flatMap { item ->
@@ -259,7 +226,7 @@ fun DashboardScreen(
                 }
                 .take(4)
 
-            if (showReminders && upcomingReminders.isNotEmpty()) {
+            if (upcomingReminders.isNotEmpty()) {
                 item(key = "reminders_strip") {
                     Row(
                         modifier = Modifier
@@ -287,8 +254,8 @@ fun DashboardScreen(
                 }
             }
 
-            // Category Filter Chips (Detailed & Template)
-            if (state.preferences.dashboardStyle != DashboardStyle.MINIMAL && state.categories.size > 1) {
+            // Category filter chips
+            if (state.categories.size > 1) {
                 item(key = "category_filters") {
                     Row(
                         modifier = Modifier
@@ -324,28 +291,15 @@ fun DashboardScreen(
                     )
                 }
             } else {
-                val isCompact = state.preferences.dashboardStyle == DashboardStyle.MINIMAL ||
-                    (state.preferences.dashboardStyle == DashboardStyle.CUSTOM_TEMPLATE &&
-                        state.preferences.dashboardTemplate == DashboardTemplate.COMPACT_TRACKER)
-
                 if (pendingHabits.isNotEmpty()) {
                     item(key = "pending_header") {
-                        SectionHeader(
-                            title = "Pending (${pendingHabits.size})",
-                            subtitle = if (state.preferences.dashboardStyle == DashboardStyle.CUSTOM_TEMPLATE &&
-                                state.preferences.dashboardTemplate == DashboardTemplate.MORNING_EVENING
-                            ) "Sorted by priority" else null
-                        )
+                        SectionHeader(title = "Pending (${pendingHabits.size})")
                     }
-                    val orderedPending = if (state.preferences.dashboardTemplate == DashboardTemplate.MORNING_EVENING) {
-                        pendingHabits.sortedByDescending { it.habit.priority.sortWeight }
-                    } else pendingHabits
-
-                    items(orderedPending, key = { "pending_${it.habit.id}" }) { item ->
+                    items(pendingHabits, key = { "pending_${it.habit.id}" }) { item ->
                         HabitDashboardCard(
                             item = item,
-                            compact = isCompact,
-                            showStreak = state.preferences.dashboardStyle != DashboardStyle.MINIMAL,
+                            compact = false,
+                            showStreak = true,
                             onOpenDetail = { onOpenHabitDetail(item.habit.id) },
                             onToggleComplete = { viewModel.toggleComplete(item) },
                             onIncrement = { viewModel.incrementProgress(item, 1.0) },
@@ -364,8 +318,8 @@ fun DashboardScreen(
                     items(completedHabits, key = { "done_${it.habit.id}" }) { item ->
                         HabitDashboardCard(
                             item = item,
-                            compact = isCompact,
-                            showStreak = state.preferences.dashboardStyle != DashboardStyle.MINIMAL,
+                            compact = false,
+                            showStreak = true,
                             onOpenDetail = { onOpenHabitDetail(item.habit.id) },
                             onToggleComplete = { viewModel.toggleComplete(item) },
                             onIncrement = { viewModel.incrementProgress(item, 1.0) },
@@ -407,46 +361,6 @@ fun DashboardScreen(
         )
     }
 
-    if (showDashboardConfig) {
-        DashboardTemplateDialog(
-            currentTemplate = state.preferences.dashboardTemplate,
-            showReminders = state.preferences.showRemindersOnDashboard,
-            showStats = state.preferences.showStatsOnDashboard,
-            onSelectTemplate = { viewModel.setDashboardTemplate(it) },
-            onUpdateSections = { r, s -> viewModel.updateTemplateSections(r, s) },
-            onDismiss = { showDashboardConfig = false }
-        )
-    }
-}
-
-@Composable
-private fun MinimalHeroSummary(state: DashboardUiState) {
-    val pct = (state.completionFraction * 100).toInt()
-    HabitzCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text("Today's Progress", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${state.completedCount} of ${state.totalScheduledCount} completed",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text("$pct%", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.height(10.dp))
-        LinearProgressIndicator(
-            progress = { state.completionFraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-        )
-    }
 }
 
 @Composable
@@ -492,29 +406,6 @@ private fun DetailedHeroSummary(state: DashboardUiState) {
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TemplateHeroSummary(state: DashboardUiState, onCustomize: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.preferences.showStatsOnDashboard) {
-            DetailedHeroSummary(state)
-        } else {
-            MinimalHeroSummary(state)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Template: ${state.preferences.dashboardTemplate.displayName}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(onClick = onCustomize) { Text("Customize") }
         }
     }
 }
@@ -663,52 +554,3 @@ private fun HabitDashboardCard(
     }
 }
 
-@Composable
-private fun DashboardTemplateDialog(
-    currentTemplate: DashboardTemplate,
-    showReminders: Boolean,
-    showStats: Boolean,
-    onSelectTemplate: (DashboardTemplate) -> Unit,
-    onUpdateSections: (Boolean, Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Dashboard Template (V1.0)") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Choose a layout and the sections to show.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                DashboardTemplate.entries.forEach { tpl ->
-                    FilterChip(
-                        selected = tpl == currentTemplate,
-                        onClick = { onSelectTemplate(tpl) },
-                        label = { Text("${tpl.displayName} — ${tpl.description}") }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Show reminders strip")
-                    Switch(checked = showReminders, onCheckedChange = { onUpdateSections(it, showStats) })
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Show detailed stats ring")
-                    Switch(checked = showStats, onCheckedChange = { onUpdateSections(showReminders, it) })
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
-        }
-    )
-}

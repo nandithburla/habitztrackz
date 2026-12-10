@@ -93,7 +93,12 @@ class HabitRepository @Inject constructor(
         db.journalDao().observeEntryByDate(date.toString()).map { it?.toDomain() }
 
     fun observeAchievements(): Flow<List<Achievement>> =
-        db.achievementDao().observeAll().map { list -> list.map { it.toDomain() } }
+        db.achievementDao().observeAll().map { list ->
+            // Retired achievements (the journal one) stay hidden unless already earned.
+            list.map { it.toDomain() }.filter { it.isUnlocked || it.isCustom || it.code in builtInCodes }
+        }
+
+    private val builtInCodes: Set<String> by lazy { AchievementEngine.builtInCatalog().map { it.code }.toSet() }
 
     fun observePersonalChallenges(): Flow<List<PersonalChallenge>> =
         db.personalChallengeDao().observeAll().map { list -> list.map { it.toDomain() } }

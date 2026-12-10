@@ -56,7 +56,6 @@ import com.habitztrackz.app.core.security.BiometricAuthManager
 import com.habitztrackz.app.core.util.ImageAndStorageHelper
 import com.habitztrackz.app.data.datastore.UserPreferencesRepository
 import com.habitztrackz.app.data.repository.HabitRepository
-import com.habitztrackz.app.domain.model.DashboardStyle
 import com.habitztrackz.app.domain.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -74,7 +73,6 @@ class OnboardingViewModel @Inject constructor(
         displayName: String,
         photoPath: String?,
         themeMode: ThemeMode,
-        dashboardStyle: DashboardStyle,
         dayStartHour: Int,
         enableBiometric: Boolean,
         onDone: () -> Unit
@@ -90,7 +88,6 @@ class OnboardingViewModel @Inject constructor(
                 )
             )
             preferencesRepository.updateTheme(themeMode)
-            preferencesRepository.updateDashboardStyle(dashboardStyle)
             preferencesRepository.updateDayStartBoundary(dayStartHour, 0)
             preferencesRepository.updateBiometricLock(enableBiometric)
             biometricAuthManager.markUnlocked()
@@ -109,7 +106,6 @@ fun OnboardingScreen(
     var displayName by remember { mutableStateOf("") }
     var photoPath by remember { mutableStateOf<String?>(null) }
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
-    var dashboardStyle by remember { mutableStateOf(DashboardStyle.DETAILED) }
     var dayStartHour by remember { mutableIntStateOf(0) }
     var enableBiometric by remember { mutableStateOf(false) }
 
@@ -174,7 +170,7 @@ fun OnboardingScreen(
                             Text("Stored only on your phone:", style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "• Habits, schedules and history\n• Journal entries, moods and photos\n• Analytics, streaks and achievements",
+                                "• Habits, schedules and history\n• Notes and photos\n• Analytics, streaks and achievements",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -186,20 +182,6 @@ fun OnboardingScreen(
                             title = "Flexible Habit Engine",
                             body = "Yes/No, measurable, timed, quit and limit habits. Streaks follow your schedule, so rest days never break them."
                         )
-                        Spacer(Modifier.height(16.dp))
-                        HabitzCard {
-                            Text("Choose your dashboard feel", style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DashboardStyle.entries.forEach { style ->
-                                    FilterChip(
-                                        selected = dashboardStyle == style,
-                                        onClick = { dashboardStyle = style },
-                                        label = { Text(style.displayName) }
-                                    )
-                                }
-                            }
-                        }
                     }
                     2 -> {
                         OnboardingHero(
@@ -340,7 +322,6 @@ fun OnboardingScreen(
                                 displayName = displayName,
                                 photoPath = photoPath,
                                 themeMode = themeMode,
-                                dashboardStyle = dashboardStyle,
                                 dayStartHour = dayStartHour,
                                 enableBiometric = enableBiometric,
                                 onDone = onFinished

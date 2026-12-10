@@ -34,7 +34,6 @@ import com.habitztrackz.app.feature.dashboard.DashboardScreen
 import com.habitztrackz.app.feature.habit.CreateEditHabitScreen
 import com.habitztrackz.app.feature.habit.HabitDetailScreen
 import com.habitztrackz.app.feature.habit.HabitHistoryScreen
-import com.habitztrackz.app.feature.journal.JournalScreen
 import com.habitztrackz.app.feature.onboarding.OnboardingScreen
 import com.habitztrackz.app.feature.update.AboutUpdatesScreen
 import com.habitztrackz.app.feature.settings.BackupRestoreScreen
@@ -48,8 +47,6 @@ object Routes {
     const val DASHBOARD = "dashboard"
     const val CALENDAR = "calendar"
     const val ANALYTICS = "analytics"
-    const val JOURNAL = "journal"
-    const val JOURNAL_DATE = "journal?date={date}"
     const val CHALLENGES = "challenges"
     const val CHALLENGES_CODE = "challenges?inviteCode={inviteCode}"
     const val CREATE_HABIT = "create_habit"
@@ -76,7 +73,6 @@ private val bottomTabs = listOf(
     BottomNavTab(Routes.DASHBOARD, "Today", Icons.Rounded.CheckCircle),
     BottomNavTab(Routes.CALENDAR, "Calendar", Icons.Rounded.CalendarMonth),
     BottomNavTab(Routes.ANALYTICS, "Insights", Icons.Rounded.AutoGraph),
-    BottomNavTab(Routes.JOURNAL, "Journal", Icons.Rounded.Book),
     BottomNavTab(Routes.CHALLENGES, "Compete", Icons.Rounded.Groups)
 )
 
@@ -94,8 +90,6 @@ fun HabitzRootScaffold(
         Routes.DASHBOARD,
         Routes.CALENDAR,
         Routes.ANALYTICS,
-        Routes.JOURNAL,
-        Routes.JOURNAL_DATE,
         Routes.CHALLENGES,
         Routes.CHALLENGES_CODE
     )
@@ -112,10 +106,6 @@ fun HabitzRootScaffold(
                 "challenge" -> {
                     val code = uri.pathSegments.getOrNull(1)
                     if (!code.isNullOrBlank()) navController.navigate("challenges?inviteCode=$code")
-                }
-                "journal" -> {
-                    val dateIso = uri.pathSegments.firstOrNull()
-                    if (!dateIso.isNullOrBlank()) navController.navigate("journal?date=$dateIso")
                 }
             }
             onDeepLinkConsumed()
@@ -180,8 +170,7 @@ fun HabitzRootScaffold(
 
             composable(Routes.CALENDAR) {
                 CalendarScreen(
-                    onOpenHabitDetail = { id -> navController.navigate("habit_detail/$id") },
-                    onOpenJournalForDate = { date -> navController.navigate("journal?date=$date") }
+                    onOpenHabitDetail = { id -> navController.navigate("habit_detail/$id") }
                 )
             }
 
@@ -189,22 +178,6 @@ fun HabitzRootScaffold(
                 AnalyticsScreen(
                     onOpenAchievements = { navController.navigate(Routes.ACHIEVEMENTS) },
                     onOpenHabitDetail = { id -> navController.navigate("habit_detail/$id") }
-                )
-            }
-
-            composable(
-                route = Routes.JOURNAL_DATE,
-                arguments = listOf(navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null })
-            ) { entry ->
-                JournalScreen(
-                    initialDateIso = entry.arguments?.getString("date"),
-                    onOpenBackupSettings = { navController.navigate(Routes.SETTINGS_BACKUP) }
-                )
-            }
-            composable(Routes.JOURNAL) {
-                JournalScreen(
-                    initialDateIso = null,
-                    onOpenBackupSettings = { navController.navigate(Routes.SETTINGS_BACKUP) }
                 )
             }
 
@@ -281,7 +254,10 @@ fun HabitzRootScaffold(
             }
 
             composable(Routes.SETTINGS_UPDATES) {
-                AboutUpdatesScreen(onBack = { navController.popBackStack() })
+                AboutUpdatesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenLicences = { navController.navigate("settings/legal/licences") }
+                )
             }
 
             composable(

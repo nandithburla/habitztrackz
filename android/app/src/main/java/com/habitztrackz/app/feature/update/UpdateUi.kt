@@ -215,6 +215,7 @@ private fun DownloadStatusContent(download: DownloadState, install: InstallState
 @Composable
 fun AboutUpdatesScreen(
     onBack: () -> Unit,
+    onOpenLicences: () -> Unit = {},
     viewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -292,6 +293,7 @@ fun AboutUpdatesScreen(
                     Text(state.trustedCertFingerprint.chunked(2).joinToString(":").uppercase(Locale.ROOT), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                 }
             }
+            TextButton(onClick = onOpenLicences) { Text("Open-source licences") }
         }
     }
 

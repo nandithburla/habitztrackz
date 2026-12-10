@@ -87,7 +87,6 @@ import com.habitztrackz.app.data.repository.BackupRepository
 import com.habitztrackz.app.data.repository.BackupValidationResult
 import com.habitztrackz.app.data.repository.HabitRepository
 import com.habitztrackz.app.data.repository.RestoreMode
-import com.habitztrackz.app.domain.model.DashboardStyle
 import com.habitztrackz.app.domain.model.LocalProfile
 import com.habitztrackz.app.domain.model.ThemeMode
 import com.habitztrackz.app.widget.WidgetRefreshHelper
@@ -156,7 +155,6 @@ class SettingsViewModel @Inject constructor(
     fun hasNotificationPermission(): Boolean = notificationHelper.hasNotificationPermission()
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { preferencesRepository.updateTheme(mode) }
-    fun setDashboardStyle(style: DashboardStyle) = viewModelScope.launch { preferencesRepository.updateDashboardStyle(style) }
     fun setFirstDayOfWeek(day: DayOfWeek) = viewModelScope.launch { preferencesRepository.updateFirstDayOfWeek(day) }
     fun setUse24Hour(use24: Boolean) = viewModelScope.launch { preferencesRepository.updateUse24Hour(use24) }
     fun setDateFormat(pattern: String) = viewModelScope.launch { preferencesRepository.updateDateFormat(pattern) }
@@ -368,7 +366,7 @@ fun SettingsScreen(
         ) {
             item {
                 HabitzCard {
-                    Text("Appearance & Dashboard", style = MaterialTheme.typography.titleMedium)
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Text("Theme", style = MaterialTheme.typography.labelSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,17 +375,6 @@ fun SettingsScreen(
                                 selected = state.prefs.themeMode == m,
                                 onClick = { viewModel.setTheme(m) },
                                 label = { Text(m.displayName.substringBefore(" ")) }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("Dashboard Mode", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DashboardStyle.entries.forEach { s ->
-                            FilterChip(
-                                selected = state.prefs.dashboardStyle == s,
-                                onClick = { viewModel.setDashboardStyle(s) },
-                                label = { Text(s.displayName) }
                             )
                         }
                     }
@@ -449,7 +436,6 @@ fun SettingsScreen(
             item {
                 HabitzCard {
                     SettingsNavRow(Icons.Rounded.HelpOutline, "Help & Support", "Offline usage, widgets, backup tips", { onOpenLegal("help") })
-                    SettingsNavRow(Icons.Rounded.Info, "Open-Source Licences", "Kotlin, Jetpack Compose, Room, Hilt, Retrofit", { onOpenLegal("licences") })
                     SettingsNavRow(Icons.Rounded.VerifiedUser, "Privacy Policy", "What stays on your phone and what is shared", { onOpenLegal("privacy") })
                     SettingsNavRow(Icons.Rounded.Info, "Terms of Use", "Using HabitzTrackz", { onOpenLegal("terms") })
                     SettingsNavRow(Icons.Rounded.RestartAlt, "Reset Preferences", "Restore default UI & reminder preferences", { showResetConfirm = true })
@@ -462,7 +448,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             title = { Text("Reset Preferences?") },
-            text = { Text("This resets theme, dashboard, quiet hours, and regional settings to defaults. Your habits, records, and journal entries will NOT be deleted.") },
+            text = { Text("This resets theme, quiet hours and regional settings to defaults. Your habits and records are not deleted.") },
             confirmButton = {
                 Button(onClick = {
                     showResetConfirm = false
@@ -840,7 +826,7 @@ fun BackupRestoreScreen(
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Include compressed journal & habit photos")
+                    Text("Include habit photos")
                     Switch(checked = includePhotos, onCheckedChange = { includePhotos = it })
                 }
                 Spacer(Modifier.height(10.dp))
@@ -909,7 +895,7 @@ fun BackupRestoreScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (vr.isValid && vr.parsedPayload != null) {
-                        Text("Schema v${vr.schemaVersion} · ${vr.habitsCount} habits · ${vr.recordsCount} records · ${vr.journalsCount} journal entries · ${vr.photosCount} photos")
+                        Text("Schema v${vr.schemaVersion} · ${vr.habitsCount} habits · ${vr.recordsCount} records · ${vr.photosCount} photos")
                         Text("Choose how to restore:", style = MaterialTheme.typography.titleSmall)
                     } else {
                         Text(vr.errorMessage ?: "Validation failed.", color = MaterialTheme.colorScheme.error)
@@ -1011,7 +997,7 @@ fun LegalInfoScreen(
 ) {
     val (title, body) = when (docType) {
         "help" -> "Help & Support" to """
-            • Your data: Habits, check-ins, journal entries and photos are stored only on this phone and work offline.
+            • Your data: Habits, check-ins, notes and photos are stored only on this phone and work offline.
             • Streaks: Only scheduled days count. Rest days and paused periods never break a streak.
             • Assistant: Tap the mic on the home screen to create habits, add reminders or mark habits done by voice or text.
             • Backups: The app keeps the last 7 daily backups. They are deleted if you uninstall, so link an external folder or export an encrypted backup to keep copies.
@@ -1027,9 +1013,9 @@ fun LegalInfoScreen(
             • Coil Image Loader (Apache 2.0)
         """.trimIndent()
         "privacy" -> "Privacy Policy" to """
-            1. Stored on your phone: Habits, check-ins, journal entries, moods, tags, photos and analytics stay on this device unless you export a backup.
+            1. Stored on your phone: Habits, check-ins, notes, photos and analytics stay on this device unless you export a backup.
             2. No accounts or tracking: No sign-up, no analytics, no advertising.
-            3. Assistant (optional): When you use it, your messages, your device's local time and your habit names are sent to the HabitzTrackz server and an AI provider through OpenRouter to understand your request. HabitzTrackz does not store them. History, notes, journal and photos are never sent.
+            3. Assistant (optional): When you use it, your messages, your device's local time and your habit names are sent to the HabitzTrackz server and an AI provider through OpenRouter to understand your request. HabitzTrackz does not store them. History, notes and photos are never sent.
             4. Social challenges (optional): Only a random participant ID, your chosen display name and your progress percentage are sent.
             5. Update checks: The app downloads a public version file from GitHub. No personal data is sent.
         """.trimIndent()

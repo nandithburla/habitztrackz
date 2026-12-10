@@ -275,7 +275,7 @@ private fun ConsentCard(modifier: Modifier, onAgree: () -> Unit, onDecline: () -
             Spacer(Modifier.height(12.dp))
             Text(
                 "To understand you, your messages and your habit names are sent to the HabitzTrackz server and an AI " +
-                    "provider through OpenRouter. HabitzTrackz doesn't store them. Your history, notes, journal and " +
+                    "provider through OpenRouter. HabitzTrackz doesn't store them. Your history, notes and " +
                     "photos are never sent. Avoid sharing sensitive personal information.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

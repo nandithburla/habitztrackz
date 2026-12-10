@@ -39,7 +39,6 @@ object AchievementEngine {
 
         // Personal Records
         Achievement(0, "rec_5_habits", AchievementCategory.PERSONAL_RECORDS, "Balanced Architect", "Maintain 5 active habits simultaneously.", 5),
-        Achievement(0, "rec_journal_7", AchievementCategory.PERSONAL_RECORDS, "Mindful Chronicler", "Write 7 daily journal reflections.", 7),
         Achievement(0, "rec_streak_100", AchievementCategory.PERSONAL_RECORDS, "Centurion Streak", "Reach a personal best streak of 100 occurrences.", 100),
 
         // Challenge Milestones
