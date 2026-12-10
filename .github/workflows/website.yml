@@ -96,3 +96,11 @@ jobs:
           done
           curl -fsS "$SITE_URL/" | grep -q "HabitzTrackz"
           curl -fsSI "$SITE_URL/" | grep -qi "strict-transport-security"
+          # The short share link must redirect to the latest APK, and that must be served as an APK file.
+          want=$(python3 -c 'import json; l=json.load(open("website/public/releases.json")).get("latest"); print(l["apk_url"] if l else "")')
+          if [ -n "$want" ]; then
+            got=$(curl -s -o /dev/null -w '%{redirect_url}' "$SITE_URL/apk")
+            echo "/apk -> $got"; test "$got" = "$want"
+            type=$(curl -sL --retry 3 --retry-all-errors -r 0-3 -o /dev/null -w '%{content_type}' "$SITE_URL/apk")
+            echo "APK content type: $type"; test "$type" = "application/vnd.android.package-archive"
+          fi

@@ -4,6 +4,13 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/apk",
+      "destination": "https://github.com/nandithburla/habitztrackz/releases/download/v1.0.0/HabitzTrackz-v1.0.0.apk",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

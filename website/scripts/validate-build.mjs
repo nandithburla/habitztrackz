@@ -45,6 +45,15 @@ const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'))
 // Vercel's Git integration may deploy production from `main` only; every other branch must be skipped.
 if (vercel.git?.deploymentEnabled === false) fail('vercel.json must not disable Git deploys (Vercel deploys main)')
 if (vercel.ignoreCommand !== '[ "$VERCEL_GIT_COMMIT_REF" != "main" ]') fail('vercel.json ignoreCommand must skip every branch except main')
+// The short share link /apk must point at the latest published APK (or the download page before the first release).
+{
+  const rel = existsSync(relPath) ? JSON.parse(readFileSync(relPath, 'utf8')) : {}
+  const apk = (vercel.redirects || []).find((r) => r.source === '/apk')
+  const want = rel.latest?.apk_url || '/download'
+  if (!apk) fail('vercel.json has no /apk redirect')
+  else if (apk.destination !== want) fail(`vercel.json /apk redirects to ${apk.destination}, expected ${want}`)
+  else if (apk.permanent !== false) fail('vercel.json /apk redirect must not be permanent (it changes with every release)')
+}
 const headerKeys = (vercel.headers || []).flatMap((h) => h.headers.map((x) => x.key.toLowerCase()))
 for (const k of ['strict-transport-security', 'content-security-policy', 'x-content-type-options', 'x-frame-options']) {
   if (!headerKeys.includes(k)) fail(`vercel.json missing ${k} header`)

@@ -153,7 +153,15 @@ jobs:
           git checkout -B website-release origin/main
           mkdir -p website/public
           cp dist/releases.json website/public/releases.json
-          git add website/public/releases.json
+          # Point the short share link (SITE_URL/apk) at this release's APK.
+          python - <<'EOF'
+          import json, pathlib
+          p = pathlib.Path('website/vercel.json'); v = json.loads(p.read_text())
+          url = json.load(open('dist/releases.json'))['latest']['apk_url']
+          v['redirects'] = [r for r in v.get('redirects', []) if r['source'] != '/apk'] + [{'source': '/apk', 'destination': url, 'permanent': False}]
+          p.write_text(json.dumps(v, indent=2) + '\n')
+          EOF
+          git add website/public/releases.json website/vercel.json
           git commit -m "website: publish release metadata for v${{ steps.version.outputs.version }}" || echo "No change"
           git push origin website-release:main
           gh workflow run website.yml --ref main

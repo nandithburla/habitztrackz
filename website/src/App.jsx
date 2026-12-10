@@ -98,6 +98,8 @@ export default function App() {
 }
 
 function HomePage({ navigate }) {
+  const { status, data } = useReleases()
+  const latest = status === 'ok' && isPublishableRelease(data?.latest) ? data.latest : null
   return (
     <>
       <section className="hero">
@@ -109,9 +111,15 @@ function HomePage({ navigate }) {
             No mandatory registration, no cloud lock-in, no clutter—just fast, reliable daily progress.
           </p>
           <div className="cta-row">
-            <button className="btn btn-primary" onClick={() => navigate('download')}>
-              Download APK
-            </button>
+            {latest ? (
+              <a className="btn btn-primary" href={latest.apk_url} rel="noopener">
+                Download APK (v{latest.version_name})
+              </a>
+            ) : (
+              <button className="btn btn-primary" onClick={() => navigate('download')}>
+                Download APK
+              </button>
+            )}
             <button className="btn btn-secondary" onClick={() => navigate('features')}>
               Explore Features
             </button>
@@ -356,6 +364,23 @@ function DownloadPage() {
               Download {apkName}
             </a>
           </div>
+          <p style={{ marginBottom: 6 }}>
+            Share with friends: <strong>{window.location.origin}/apk</strong> always downloads the latest version.
+          </p>
+          <h3 style={{ marginTop: 16 }}>Install on your phone</h3>
+          <ol style={{ marginLeft: 20, color: '#94a8a2', display: 'grid', gap: 6, marginBottom: 16 }}>
+            <li>Open this page in <strong>Chrome</strong> on your Android phone. Links opened inside WhatsApp, Instagram or
+              Telegram use their built-in browser, which often can&apos;t download apps: tap ⋮ and choose <em>Open in Chrome</em>.</li>
+            <li>Tap the green <strong>Download</strong> button. If Chrome says the file might be harmful, tap <em>Download anyway</em>{' '}
+              (Chrome shows this for every app that isn&apos;t from the Play Store).</li>
+            <li>Tap <strong>Open</strong> when the download finishes, or open it from <em>Files › Downloads</em>.</li>
+            <li>If Android asks, allow Chrome to <em>install unknown apps</em>, go back, and tap <strong>Install</strong>.</li>
+          </ol>
+          <p>
+            Download not starting? Get it from the{' '}
+            <a href={latest.apk_url.replace(/\/download\/(v[^/]+)\/.*$/, '/tag/$1')} rel="noopener">GitHub release page</a>{' '}
+            (tap <em>{apkName}</em> under Assets).
+          </p>
           <h3>Verify the download (optional)</h3>
           <p>SHA-256 checksum:</p>
           <div className="code-block" style={{ wordBreak: 'break-all' }}>{latest.sha256}</div>
@@ -366,9 +391,8 @@ function DownloadPage() {
             The two values must match exactly.
           </p>
           <p>
-            <strong>Install:</strong> Open the downloaded APK on your phone and allow your browser to install apps if Android
-            asks. After that, use <em>Settings › About &amp; updates</em> in the app. Updates install over the existing app
-            and keep your data.
+            <strong>Updates:</strong> use <em>Settings › About &amp; updates</em> in the app. Updates install over the existing
+            app and keep your data.
           </p>
           {data.releases?.length > 1 && (
             <>
