@@ -1,8 +1,6 @@
 package com.habitztrackz.app.feature.habit
 
-import android.Manifest
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -31,8 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AlarmAdd
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Image
@@ -51,7 +47,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,7 +63,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.habitztrackz.app.core.components.HabitVisualCatalog
 import com.habitztrackz.app.core.components.HabitzCard
-import com.habitztrackz.app.core.date.HabitDayClock
 import com.habitztrackz.app.core.util.ImageAndStorageHelper
 import com.habitztrackz.app.domain.model.HabitPriority
 import com.habitztrackz.app.domain.model.HabitType
@@ -90,8 +84,6 @@ fun CreateEditHabitScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showAdvanced by remember { mutableStateOf(false) }
-    var newRemHour by remember { mutableIntStateOf(9) }
-    var newRemMinute by remember { mutableIntStateOf(0) }
     var specificDateInput by remember { mutableStateOf(LocalDate.now().toString()) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -104,10 +96,6 @@ fun CreateEditHabitScreen(
             viewModel.update { it.copy(customImagePath = savedPath) }
         }
     }
-
-    val notificationPermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { /* Permission granted or denied gracefully */ }
 
     Scaffold(
         topBar = {
@@ -211,104 +199,6 @@ fun CreateEditHabitScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                }
-            }
-
-            // Organization & Appearance
-            HabitzCard {
-                Text("Category, Icon & Colour", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HabitVisualCatalog.categories.forEach { cat ->
-                        FilterChip(
-                            selected = state.category == cat,
-                            onClick = { viewModel.update { it.copy(category = cat) } },
-                            label = { Text(cat) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = state.groupName,
-                    onValueChange = { v -> viewModel.update { it.copy(groupName = v) } },
-                    label = { Text("Group / Folder (optional)") },
-                    placeholder = { Text("e.g. Morning Routine, Deep Work") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Text("Icon", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HabitVisualCatalog.icons.forEach { (key, vec) ->
-                        val selected = state.iconName == key
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) Color(state.colorHex).copy(alpha = 0.2f)
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                )
-                                .border(
-                                    width = if (selected) 2.dp else 0.dp,
-                                    color = if (selected) Color(state.colorHex) else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { viewModel.update { it.copy(iconName = key) } },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(vec, contentDescription = key, tint = if (selected) Color(state.colorHex) else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Accent Colour", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HabitVisualCatalog.colors.forEach { hex ->
-                        val selected = state.colorHex == hex
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(hex))
-                                .border(
-                                    width = if (selected) 3.dp else 0.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                    shape = CircleShape
-                                )
-                                .clickable { viewModel.update { it.copy(colorHex = hex) } }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { imagePicker.launch("image/*") }) {
-                        Icon(Icons.Rounded.Image, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.customImagePath == null) "Add Custom Image" else "Change Image")
-                    }
-                    if (state.customImagePath != null && File(state.customImagePath!!).exists()) {
-                        AsyncImage(
-                            model = File(state.customImagePath!!),
-                            contentDescription = "Habit image",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                        )
-                        TextButton(onClick = { viewModel.update { it.copy(customImagePath = null) } }) {
-                            Text("Remove")
-                        }
                     }
                 }
             }
@@ -440,6 +330,112 @@ fun CreateEditHabitScreen(
                 }
             }
 
+            // Reminders & Alarm: a main part of a habit, so not hidden in Advanced Settings
+            RemindersCard(
+                reminders = state.reminders,
+                onAdd = { h, m, alarm -> viewModel.addReminder(h, m, alarm) },
+                onUpdate = { idx, rem -> viewModel.updateReminder(idx, rem) },
+                onRemove = { idx -> viewModel.removeReminder(idx) }
+            )
+
+            // Organization & Appearance
+            HabitzCard {
+                Text("Category, Icon & Colour", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HabitVisualCatalog.categories.forEach { cat ->
+                        FilterChip(
+                            selected = state.category == cat,
+                            onClick = { viewModel.update { it.copy(category = cat) } },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = state.groupName,
+                    onValueChange = { v -> viewModel.update { it.copy(groupName = v) } },
+                    label = { Text("Group / Folder (optional)") },
+                    placeholder = { Text("e.g. Morning Routine, Deep Work") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("Icon", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HabitVisualCatalog.icons.forEach { (key, vec) ->
+                        val selected = state.iconName == key
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) Color(state.colorHex).copy(alpha = 0.2f)
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .border(
+                                    width = if (selected) 2.dp else 0.dp,
+                                    color = if (selected) Color(state.colorHex) else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { viewModel.update { it.copy(iconName = key) } },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(vec, contentDescription = key, tint = if (selected) Color(state.colorHex) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Accent Colour", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HabitVisualCatalog.colors.forEach { hex ->
+                        val selected = state.colorHex == hex
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(hex))
+                                .border(
+                                    width = if (selected) 3.dp else 0.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                                .clickable { viewModel.update { it.copy(colorHex = hex) } }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { imagePicker.launch("image/*") }) {
+                        Icon(Icons.Rounded.Image, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.customImagePath == null) "Add Custom Image" else "Change Image")
+                    }
+                    if (state.customImagePath != null && File(state.customImagePath!!).exists()) {
+                        AsyncImage(
+                            model = File(state.customImagePath!!),
+                            contentDescription = "Habit image",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                        )
+                        TextButton(onClick = { viewModel.update { it.copy(customImagePath = null) } }) {
+                            Text("Remove")
+                        }
+                    }
+                }
+            }
+
             // Expandable Advanced Settings
             HabitzCard {
                 Row(
@@ -452,7 +448,7 @@ fun CreateEditHabitScreen(
                     Column {
                         Text("Advanced Settings", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Reminders, streak skip rules, snooze, pause & progress behavior",
+                            "Streak skip rules, pause & progress behaviour",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -511,111 +507,6 @@ fun CreateEditHabitScreen(
                                 Text("Temporarily pause without breaking your streak.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.isPaused, onCheckedChange = { v -> viewModel.update { it.copy(isPaused = v) } })
-                        }
-
-                        // Multiple Reminders Builder
-                        Text("Reminders (${state.reminders.size})", style = MaterialTheme.typography.titleSmall)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = newRemHour.toString(),
-                                onValueChange = { v -> v.toIntOrNull()?.let { newRemHour = it.coerceIn(0, 23) } },
-                                label = { Text("Hour (0-23)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = newRemMinute.toString(),
-                                onValueChange = { v -> v.toIntOrNull()?.let { newRemMinute = it.coerceIn(0, 59) } },
-                                label = { Text("Min (0-59)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedButton(onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                viewModel.addReminder(newRemHour, newRemMinute)
-                            }) {
-                                Icon(Icons.Rounded.AlarmAdd, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add")
-                            }
-                        }
-
-                        state.reminders.forEachIndexed { idx, rem ->
-                            HabitzCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = HabitDayClock.formatTime(rem.hour, rem.minute, false),
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    IconButton(onClick = { viewModel.removeReminder(idx) }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Remove reminder")
-                                    }
-                                }
-                                Text("Snooze duration", style = MaterialTheme.typography.labelSmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(5, 10, 15, 30).forEach { mins ->
-                                        FilterChip(
-                                            selected = rem.snoozeMinutes == mins,
-                                            onClick = { viewModel.updateReminder(idx, rem.copy(snoozeMinutes = mins)) },
-                                            label = { Text("${mins}m") }
-                                        )
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Alarm-style alert", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(
-                                        checked = rem.isAlarmStyle,
-                                        onCheckedChange = { viewModel.updateReminder(idx, rem.copy(isAlarmStyle = it)) }
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Override quiet hours (Important)", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(
-                                        checked = rem.overrideQuietHours,
-                                        onCheckedChange = { viewModel.updateReminder(idx, rem.copy(overrideQuietHours = it)) }
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Vibrate", style = MaterialTheme.typography.bodyMedium)
-                                    Switch(
-                                        checked = rem.vibrate,
-                                        onCheckedChange = { viewModel.updateReminder(idx, rem.copy(vibrate = it)) }
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Repeats:", style = MaterialTheme.typography.bodyMedium)
-                                    listOf(1, 2, 3).forEach { cnt ->
-                                        FilterChip(
-                                            selected = rem.repeatCount == cnt,
-                                            onClick = { viewModel.updateReminder(idx, rem.copy(repeatCount = cnt)) },
-                                            label = { Text("${cnt}x") }
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }

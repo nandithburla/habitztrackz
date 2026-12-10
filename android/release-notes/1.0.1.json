@@ -1,0 +1,16 @@
+{
+  "summary": "Reminders and alarms are now a main part of creating a habit, with an easy time picker.",
+  "whats_new": [
+    "New \"Reminders & Alarm\" section right after the schedule when you create or edit a habit (no longer hidden in Advanced Settings)",
+    "Pick reminder times with a clock instead of typing hours and minutes; tap a time to change it",
+    "\"Add alarm\" creates a loud alarm-clock style reminder in one tap",
+    "Turn a single reminder on or off without deleting it",
+    "The editor tells you when notifications or exact alarms are blocked, with a one-tap fix",
+    "Website: every Download button now downloads the latest APK directly"
+  ],
+  "bug_fixes": [
+    "Reminders switch to exact timing as soon as you allow exact alarms, without reopening each habit"
+  ],
+  "security": [],
+  "mandatory": false
+}

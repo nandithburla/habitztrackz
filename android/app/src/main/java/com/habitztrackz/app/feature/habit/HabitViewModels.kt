@@ -120,13 +120,14 @@ class CreateEditHabitViewModel @Inject constructor(
         _state.value = transform(_state.value).copy(validationError = null)
     }
 
-    fun addReminder(hour: Int, minute: Int) {
+    fun addReminder(hour: Int, minute: Int, alarmStyle: Boolean = false) {
         val current = _state.value
         val newRem = HabitReminder(
             id = 0,
             habitId = current.habitId,
             hour = hour.coerceIn(0, 23),
-            minute = minute.coerceIn(0, 59)
+            minute = minute.coerceIn(0, 59),
+            isAlarmStyle = alarmStyle
         )
         _state.value = current.copy(reminders = current.reminders + newRem)
     }
