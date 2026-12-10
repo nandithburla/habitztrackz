@@ -1,5 +1,63 @@
 {
-  "repository": null,
-  "latest": null,
-  "releases": []
+  "repository": "nandithburla/habitztrackz",
+  "latest": {
+    "version_name": "1.0.0",
+    "version_code": 1000000,
+    "release_date": "2026-12-10",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.0.0/HabitzTrackz-v1.0.0.apk",
+    "apk_size_bytes": 7088532,
+    "sha256": "b22cbe9b837faab389eab9f4f4896f79c3ba70f6669e538e26db5b2777006225",
+    "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+    "min_sdk": 28,
+    "mandatory": false,
+    "notes": {
+      "summary": "First public release of HabitzTrackz \u2014 a private, offline-first habit tracker for Android 9 and newer.",
+      "whats_new": [
+        "Five habit types: Yes/No, Measurable, Duration, Quit/Avoid and Limit",
+        "Flexible schedules (daily, weekdays, weekly targets, intervals, specific dates) with history-preserving edits",
+        "Schedule-aware streaks, calendar, yearly heatmaps, analytics and CSV export",
+        "Journal with moods, tags, habit notes and compressed photos",
+        "Personal challenges, built-in achievements and optional social challenges",
+        "Home-screen widgets, reminders with snooze and quiet hours, light and dark themes",
+        "In-app update checks with release notes (Settings \u203a About & updates)"
+      ],
+      "bug_fixes": [],
+      "security": [
+        "Biometric / device-PIN lock with automatic re-lock and hidden widget content",
+        "Password-encrypted backups (AES-256-GCM); external-folder backups are always encrypted",
+        "Updates are verified (checksum, package, version and signing certificate) before Android's installer opens"
+      ]
+    }
+  },
+  "releases": [
+    {
+      "version_name": "1.0.0",
+      "version_code": 1000000,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.0.0/HabitzTrackz-v1.0.0.apk",
+      "apk_size_bytes": 7088532,
+      "sha256": "b22cbe9b837faab389eab9f4f4896f79c3ba70f6669e538e26db5b2777006225",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "First public release of HabitzTrackz \u2014 a private, offline-first habit tracker for Android 9 and newer.",
+        "whats_new": [
+          "Five habit types: Yes/No, Measurable, Duration, Quit/Avoid and Limit",
+          "Flexible schedules (daily, weekdays, weekly targets, intervals, specific dates) with history-preserving edits",
+          "Schedule-aware streaks, calendar, yearly heatmaps, analytics and CSV export",
+          "Journal with moods, tags, habit notes and compressed photos",
+          "Personal challenges, built-in achievements and optional social challenges",
+          "Home-screen widgets, reminders with snooze and quiet hours, light and dark themes",
+          "In-app update checks with release notes (Settings \u203a About & updates)"
+        ],
+        "bug_fixes": [],
+        "security": [
+          "Biometric / device-PIN lock with automatic re-lock and hidden widget content",
+          "Password-encrypted backups (AES-256-GCM); external-folder backups are always encrypted",
+          "Updates are verified (checksum, package, version and signing certificate) before Android's installer opens"
+        ]
+      }
+    }
+  ]
 }
