@@ -218,15 +218,15 @@ function AboutPage() {
 
 function FeaturesPage() {
   const items = [
-    ['5 Habit Types', 'Track Yes/No checklists, measurable numerical targets, timed durations with built-in timer, Quit/Avoid habits, and daily Limit habits.'],
-    ['3 Dashboard Views', 'Switch effortlessly between Minimal, Detailed, and Customizable Templates (Focus Grid, Priority Flow, Compact List).'],
-    ['Smart Schedule Versioning', 'Daily, selected weekdays, weekly target frequencies, repeat intervals, specific dates, and custom habit-day boundaries. Editing future targets never rewrites past history.'],
-    ['Calendar & Yearly Heatmaps', 'Explore weekly, monthly, and 52-week consistency heatmaps. Tap any day for a full daily summary and direct journal access.'],
-    ['Meaningful Analytics & CSV', 'Completion rates computed strictly over eligible scheduled occurrences, 30-day trends, weekday adherence bars, monthly comparisons, and RFC-4180 CSV export.'],
-    ['Private Daily Journal', 'Capture daily reflections, mood check-ins, custom tags, habit-specific notes, and locally compressed photos with clear storage visibility.'],
-    ['Precision Reminders & Alarms', 'Multiple reminders per habit, snooze (5/10/15/30 min), repeat counts, quiet hours, important overrides, and automatic cancellation once completed.'],
-    ['Glance Home Widgets', 'Small (2×2) and Large (4×3) interactive widgets with direct check-ins—automatically switching to a generic locked card when Biometric Lock is active.'],
-    ['AES-256 Encrypted Backups', 'Automatic daily local backups (retaining latest 7), external Storage Access Framework folder sync, optional photos, and validated Merge or Replace restores.'],
+    ['Voice & Chat Assistant', 'Say or type "remind me to drink water at 8 AM". The assistant asks only for the habit name and reminder time, then sets everything up. Customize colour, icon and more later.'],
+    ['5 Habit Types', 'Yes/No, measurable targets, timed durations, quit habits and daily limits.'],
+    ['Flexible Schedules', 'Every day, chosen weekdays, weekly targets, intervals or specific dates. Changing a target never rewrites your past history.'],
+    ['Reminders & Alarms', 'Several reminders per habit, alarm-style alerts, snooze, quiet hours, and automatic cancellation once you are done.'],
+    ['Calendar & Heatmaps', 'Weekly, monthly and yearly views. Tap any day for its summary and journal entry.'],
+    ['Analytics & CSV Export', 'Completion rates over scheduled days only, 30-day trends, weekday patterns and CSV export.'],
+    ['Private Journal', 'Daily reflections, moods, tags, habit notes and photos, stored on your phone.'],
+    ['Home-Screen Widgets', 'Compact and daily-list widgets with one-tap check-ins. They hide their content while the app is locked.'],
+    ['Encrypted Backups', 'Automatic daily backups, external-folder copies and password-encrypted exports (AES-256-GCM).'],
   ]
   return (
     <section className="page-section">
@@ -500,14 +500,15 @@ function PrivacyPage() {
       <div className="pill">Privacy Policy</div>
       <h1>Privacy Policy</h1>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
-        <p><strong>Effective date:</strong> 8 December 2026</p>
+        <p><strong>Effective date:</strong> 11 December 2026</p>
         <p><strong>1. Offline-first personal storage:</strong> HabitzTrackz stores habit names, schedules, check-ins, streaks, analytics, journal entries, moods, tags and photos only on your Android device, in app-private storage. We do not collect, transmit or sell personal habit data.</p>
         <p><strong>2. No accounts, ads or telemetry:</strong> HabitzTrackz needs no account, email address, Google sign-in, advertising identifier, analytics or crash-reporting SDK.</p>
         <p><strong>3. Optional social challenges:</strong> These are used only if you create or join one. The app then sends the challenge title and dates, the display name you choose, and one progress percentage (0–100%) per day to the HabitzTrackz challenge server. Habit names, history, notes, journals and photos are never sent. Your access is a random token. The server stores only a one-way hash of it, and the app keeps the token encrypted with the Android Keystore. Challenge data is deleted 7 days after a challenge ends. The server sees your IP address while handling each request and briefly holds it in memory for abuse rate-limiting. It is never stored in the database.</p>
-        <p><strong>4. Update checks:</strong> The app can check for new versions. It downloads a public version file from GitHub Releases, which sends no personal data. You can turn automatic checks off in <em>Settings › About &amp; updates</em>. Downloads come from GitHub, which handles requests under its own privacy policy.</p>
-        <p><strong>5. Backups:</strong> Automatic local backups stay in app-private storage, and Android deletes them if you uninstall the app or clear its data. Backups copied to a folder you choose are always encrypted with a password you set (AES-256-GCM). Manual exports are written only where you choose.</p>
-        <p><strong>6. Hosting providers:</strong> The website is hosted on Vercel, the challenge server on Render and its database on Neon. These providers process connection data such as IP addresses to deliver their services.</p>
-        <p><strong>7. Contact:</strong> See the Contact page.</p>
+        <p><strong>4. Optional AI assistant:</strong> Used only if you open it and agree. Each request sends your messages, your device&apos;s local date and time, and the names and internal IDs of your habits to the HabitzTrackz server, which forwards them to an AI model through OpenRouter to understand your request. The reply comes back to your phone, which makes any change locally. HabitzTrackz does not store or log the content. OpenRouter and the model provider handle it under their own policies, so avoid sharing sensitive information. History, notes, journal and photos are never sent. The server briefly holds your IP address in memory for rate-limiting.</p>
+        <p><strong>5. Update checks:</strong> The app can check for new versions. It downloads a public version file from GitHub Releases, which sends no personal data. You can turn automatic checks off in <em>Settings › About &amp; updates</em>. Downloads come from GitHub, which handles requests under its own privacy policy.</p>
+        <p><strong>6. Backups:</strong> Automatic local backups stay in app-private storage, and Android deletes them if you uninstall the app or clear its data. Backups copied to a folder you choose are always encrypted with a password you set (AES-256-GCM). Manual exports are written only where you choose.</p>
+        <p><strong>7. Service providers:</strong> The website is hosted on Vercel, the server on Render and its database on Neon. Assistant requests are processed through OpenRouter. These providers process connection data such as IP addresses to deliver their services.</p>
+        <p><strong>8. Contact:</strong> See the Contact page.</p>
       </div>
     </section>
   )
@@ -520,9 +521,10 @@ function TermsPage() {
       <h1>Terms of Use</h1>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
         <p><strong>1. APK Distribution:</strong> HabitzTrackz is distributed as a signed Android APK through its official GitHub Releases page, linked from this website. Updates are never installed silently and always require explicit user confirmation.</p>
-        <p><strong>2. Local Data Responsibility:</strong> Because HabitzTrackz does not operate cloud synchronization for personal habits, you are responsible for keeping external backups prior to uninstalling the app, clearing app data, or switching devices.</p>
-        <p><strong>3. Honour-Based Social Challenges:</strong> Online challenges rely on self-reported habit progress percentages. HabitzTrackz does not claim or guarantee anti-cheat verification for self-reported progress.</p>
-        <p><strong>4. Notifications &amp; Alarms:</strong> Reminder delivery relies on Android system permissions and device power management. Exact alarm delivery cannot be guaranteed across all OEM battery optimization modes.</p>
+        <p><strong>2. Your data:</strong> Your habits are stored only on your phone, so keep a backup before you uninstall the app, clear its data or switch phones.</p>
+        <p><strong>3. Social challenges:</strong> Progress in online challenges is self-reported and not verified.</p>
+        <p><strong>4. AI assistant:</strong> Replies are generated by an AI model and can be wrong. Check habits and reminders it creates. The assistant has daily usage limits and may be unavailable at times.</p>
+        <p><strong>5. Notifications &amp; Alarms:</strong> Reminder delivery relies on Android system permissions and device power management. Exact alarm delivery cannot be guaranteed across all OEM battery optimization modes.</p>
       </div>
     </section>
   )

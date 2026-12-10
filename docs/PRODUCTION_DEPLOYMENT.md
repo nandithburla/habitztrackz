@@ -44,6 +44,7 @@ Everything that can be prepared in code is already on branch `release/production
    - Later deploys happen by themselves: Render deploys `main` whenever files under `backend/` change (`autoDeployTrigger: commit`). `main` only receives pull requests whose CI passed. No deploy hook is needed.
 5. Note the service URL, for example `https://habitztrackz-api.onrender.com`.
 6. Check `https://<service>.onrender.com/health/ready`. It should return `{"status":"ok","database":"ok","migration":"0001_initial"}`.
+7. AI assistant (optional): create keys at https://openrouter.ai/keys, then in Render open **habitztrackz-api → Environment** and add `OPENROUTER_API_KEY_1` (and optionally `_2`, `_3`, `_4` as backups). Save; Render redeploys. Check `https://<service>.onrender.com/api/v1/assistant/status` returns `{"available":true}`. Never put these keys in the app, the repository or chat. The default models are free, so they cost nothing; OpenRouter's free models have a daily request limit per account.
 
 ## 4. Vercel (website)
 1. Sign in at https://vercel.com → **Add New → Project** → import the repository.

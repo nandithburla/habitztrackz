@@ -36,8 +36,12 @@ Define secrets and variables at **repository** level. The jobs that deploy run i
 | `CORS_ORIGINS` | empty, because the Android app does not need CORS |
 | `TRUSTED_PROXY_HOPS` | `1` (Render's proxy) |
 | `PYTHON_VERSION` | `3.12.8` |
+| `OPENROUTER_API_KEY_1` 🔒 … `OPENROUTER_API_KEY_4` 🔒 | OpenRouter keys for the AI assistant, tried in order 1 → 4. Set at least one; without any, the assistant reports "not set up". A key that is invalid or out of credit is skipped for an hour, a rate-limited one for its Retry-After (60 s default) |
 
 Optional tuning, with defaults:
+- `OPENROUTER_MODELS=google/gemma-4-31b-it:free,meta/muse-ember-1.1:free,openrouter/free` (up to 3, tried in order by OpenRouter; keep `:free` models to avoid charges)
+- `RATE_LIMIT_ASSISTANT=12` (per client per minute), `ASSISTANT_DAILY_LIMIT_PER_IP=150`, `ASSISTANT_DAILY_LIMIT_TOTAL=1500`
+- `ASSISTANT_ATTEMPT_TIMEOUT_SECONDS=20`, `ASSISTANT_TOTAL_TIMEOUT_SECONDS=50`
 - `RESULT_RETENTION_DAYS=7`
 - `MAX_CHALLENGE_DAYS=365`
 - `MAX_PARTICIPANTS=50`
@@ -52,6 +56,7 @@ The production guard refuses to start the service if:
 - `DATABASE_URL` is SQLite;
 - `CORS_ORIGINS` contains `*` or an http origin;
 - `UPDATE_MANIFEST_URL` is not https.
+- `OPENROUTER_BASE_URL` is not https.
 
 ## Vercel (project → Settings → Environment Variables)
 | Name | Value |

@@ -31,3 +31,11 @@ To test against PostgreSQL locally: `docker compose up -d postgres` and set
 | POST | `/{id}/terminate` | creator |
 
 `GET /health` (liveness), `GET /health/ready` (database + migration), `GET /api/v1/updates/latest` (307 → update manifest).
+
+### AI assistant
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/assistant/status` | `{"available": true}` when at least one OpenRouter key is set |
+| POST | `/api/v1/assistant/chat` | Conversation (≤ 24 messages, ≤ 1000 chars each) + context (local time, habit ids and names) → `{"reply", "action"}` |
+
+`action` is one of `create_habit`, `add_reminder`, `complete_habit`, validated by the server (unknown habit ids are refused); the app performs it on the device. Keys `OPENROUTER_API_KEY_1..4` are tried in order and never logged; nothing sent to the assistant is stored. Limits: 12 requests/min and 150/day per client, 1500/day in total.
