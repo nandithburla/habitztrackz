@@ -29,3 +29,12 @@ services:
         value: ""
       - key: TRUSTED_PROXY_HOPS
         value: "1"
+      # AI assistant: OpenRouter keys, tried in order 1 -> 4. Enter them in the Render dashboard only.
+      - key: OPENROUTER_API_KEY_1
+        sync: false
+      - key: OPENROUTER_API_KEY_2
+        sync: false
+      - key: OPENROUTER_API_KEY_3
+        sync: false
+      - key: OPENROUTER_API_KEY_4
+        sync: false

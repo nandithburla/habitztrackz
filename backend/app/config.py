@@ -46,6 +46,23 @@ class Settings(BaseSettings):
     # Number of reverse-proxy hops in front of the app (Render = 1) used to pick the client IP.
     trusted_proxy_hops: int = 1
 
+    # AI assistant (OpenRouter). Keys are tried in order: when one fails (invalid, out of credit,
+    # rate-limited or down) the next one is used. Keys live only in the server's environment.
+    openrouter_api_key_1: str = ""
+    openrouter_api_key_2: str = ""
+    openrouter_api_key_3: str = ""
+    openrouter_api_key_4: str = ""
+    # Free models, tried in this order by OpenRouter itself; "openrouter/free" picks any available free model.
+    openrouter_models: str = "google/gemma-4-31b-it:free,meta/muse-ember-1.1:free,openrouter/free"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    assistant_referer: str = "https://habitztrackz.vercel.app"
+    assistant_attempt_timeout_seconds: float = 20.0
+    assistant_total_timeout_seconds: float = 50.0
+    # Abuse protection: the endpoint is public, so it must not become a free proxy for someone's keys.
+    rate_limit_assistant: int = 12  # per client IP per rate_limit_window_seconds
+    assistant_daily_limit_per_ip: int = 150
+    assistant_daily_limit_total: int = 1500
+
     @field_validator("database_url")
     @classmethod
     def _normalize_db(cls, v: str) -> str:
@@ -54,6 +71,24 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.lower() == "production"
+
+    @property
+    def openrouter_keys(self) -> list[str]:
+        keys = [
+            self.openrouter_api_key_1,
+            self.openrouter_api_key_2,
+            self.openrouter_api_key_3,
+            self.openrouter_api_key_4,
+        ]
+        ordered: list[str] = []
+        for key in (k.strip() for k in keys):
+            if key and key not in ordered:
+                ordered.append(key)
+        return ordered
+
+    @property
+    def openrouter_model_list(self) -> list[str]:
+        return [m.strip() for m in self.openrouter_models.split(",") if m.strip()][:3]
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -70,6 +105,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production CORS origins must use https://.")
             if self.update_manifest_url and not self.update_manifest_url.startswith("https://"):
                 raise ValueError("UPDATE_MANIFEST_URL must use https://.")
+            if not self.openrouter_base_url.startswith("https://"):
+                raise ValueError("OPENROUTER_BASE_URL must use https://.")
         return self
 
 

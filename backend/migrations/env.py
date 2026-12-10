@@ -9,7 +9,8 @@ from app.database import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep the app's own loggers working when migrations run in the same process (tests).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Escape % for ConfigParser interpolation (URL-encoded passwords).
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
