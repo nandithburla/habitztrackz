@@ -85,6 +85,9 @@ a:hover { text-decoration: underline; }
 }
 
 .nav-btn:hover { color: var(--text); background: var(--surface); }
+a.nav-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.nav-btn.nav-download { background: var(--primary); color: #042f2e; font-weight: 600; }
+.nav-btn.nav-download:hover { background: var(--primary); color: #042f2e; filter: brightness(1.08); }
 .nav-btn.active {
   color: var(--primary);
   background: rgba(45, 212, 191, 0.12);

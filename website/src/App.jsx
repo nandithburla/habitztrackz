@@ -5,7 +5,7 @@ const PAGES = [
   { id: 'about', label: 'About', path: '/about' },
   { id: 'features', label: 'Features', path: '/features' },
   { id: 'screenshots', label: 'Screenshots', path: '/screenshots' },
-  { id: 'download', label: 'APK Download', path: '/download' },
+  { id: 'download', label: 'Install Guide', path: '/download' },
   { id: 'releases', label: 'Release Notes', path: '/release-notes' },
   { id: 'contact', label: 'Contact', path: '/contact' },
   { id: 'privacy', label: 'Privacy Policy', path: '/privacy' },
@@ -32,6 +32,8 @@ function BrandLogo() {
 
 export default function App() {
   const [page, setPage] = useState(() => resolvePageFromPath(window.location.pathname))
+  const releases = useReleases()
+  const latest = releases.status === 'ok' && isPublishableRelease(releases.data?.latest) ? releases.data.latest : null
 
   useEffect(() => {
     const onPop = () => setPage(resolvePageFromPath(window.location.pathname))
@@ -64,18 +66,23 @@ export default function App() {
                 {p.label}
               </button>
             ))}
+            {latest && (
+              <a className="nav-btn nav-download" href={latest.apk_url} rel="noopener">
+                Download APK v{latest.version_name}
+              </a>
+            )}
           </nav>
         </div>
       </header>
 
       <main className="container">
-        {page === 'home' && <HomePage navigate={navigate} />}
+        {page === 'home' && <HomePage navigate={navigate} latest={latest} />}
         {page === 'about' && <AboutPage />}
         {page === 'features' && <FeaturesPage />}
         {page === 'screenshots' && <ScreenshotsPage />}
-        {page === 'download' && <DownloadPage />}
-        {page === 'releases' && <ReleaseNotesPage />}
-        {page === 'contact' && <ContactPage />}
+        {page === 'download' && <DownloadPage releases={releases} />}
+        {page === 'releases' && <ReleaseNotesPage releases={releases} />}
+        {page === 'contact' && <ContactPage releases={releases} />}
         {page === 'privacy' && <PrivacyPage />}
         {page === 'terms' && <TermsPage />}
       </main>
@@ -86,6 +93,9 @@ export default function App() {
             <strong>HabitzTrackz</strong> · Native Android Habit Tracker (API 28+) · 100% Offline-First
           </div>
           <div className="footer-links">
+            {latest && (
+              <a className="nav-btn" href={latest.apk_url} rel="noopener">Download APK v{latest.version_name}</a>
+            )}
             <button className="nav-btn" onClick={() => navigate('privacy')}>Privacy Policy</button>
             <button className="nav-btn" onClick={() => navigate('terms')}>Terms of Use</button>
             <button className="nav-btn" onClick={() => navigate('releases')}>Release Notes</button>
@@ -97,9 +107,7 @@ export default function App() {
   )
 }
 
-function HomePage({ navigate }) {
-  const { status, data } = useReleases()
-  const latest = status === 'ok' && isPublishableRelease(data?.latest) ? data.latest : null
+function HomePage({ navigate, latest }) {
   return (
     <>
       <section className="hero">
@@ -338,8 +346,8 @@ function NoReleaseCard({ status }) {
   )
 }
 
-function DownloadPage() {
-  const { status, data } = useReleases()
+function DownloadPage({ releases }) {
+  const { status, data } = releases
   const latest = data?.latest
   const ready = status === 'ok' && isPublishableRelease(latest)
   const apkName = ready ? latest.apk_url.split('/').pop() : ''
@@ -412,8 +420,8 @@ function DownloadPage() {
   )
 }
 
-function ReleaseNotesPage() {
-  const { status, data } = useReleases()
+function ReleaseNotesPage({ releases: releaseState }) {
+  const { status, data } = releaseState
   const releases = status === 'ok' ? (data?.releases || []).filter(isPublishableRelease) : []
   return (
     <section className="page-section">
@@ -431,6 +439,11 @@ function ReleaseNotesPage() {
           <NotesList title="What's new" items={r.notes?.whats_new} />
           <NotesList title="Bug fixes" items={r.notes?.bug_fixes} />
           <NotesList title="Security improvements" items={r.notes?.security} />
+          <div className="cta-row" style={{ marginTop: 14 }}>
+            <a className={`btn ${i === 0 ? 'btn-primary' : 'btn-secondary'}`} href={r.apk_url} rel="noopener">
+              Download v{r.version_name} APK
+            </a>
+          </div>
         </div>
       ))}
 
@@ -450,8 +463,8 @@ function ReleaseNotesPage() {
   )
 }
 
-function ContactPage() {
-  const { data } = useReleases()
+function ContactPage({ releases }) {
+  const { data } = releases
   const repo = typeof data?.repository === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(data.repository) ? data.repository : null
   return (
     <section className="page-section">
