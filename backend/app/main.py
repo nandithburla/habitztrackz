@@ -32,6 +32,19 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
 )
 
+# The API serves JSON only, so its pages may load nothing ("default-src 'none'"). The interactive docs exist
+# only outside production; their page loads Swagger UI from a CDN and starts it with an inline script.
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+DOCS_CSP = (
+    "default-src 'none'; "
+    "script-src https://cdn.jsdelivr.net 'unsafe-inline'; "
+    "style-src https://cdn.jsdelivr.net; "
+    "img-src https://fastapi.tiangolo.com data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'"
+)
+DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect"})
+
 if settings.cors_origin_list:
     app.add_middleware(
         CORSMiddleware,
@@ -57,7 +70,8 @@ async def security_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    docs_page = not settings.is_production and request.url.path in DOCS_PATHS
+    response.headers["Content-Security-Policy"] = DOCS_CSP if docs_page else API_CSP
     if settings.is_production:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
