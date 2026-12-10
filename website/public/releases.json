@@ -1,34 +1,60 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.2.0",
-    "version_code": 1002000,
+    "version_name": "1.3.0",
+    "version_code": 1003000,
     "release_date": "2026-12-10",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.2.0/HabitzTrackz-v1.2.0.apk",
-    "apk_size_bytes": 7780672,
-    "sha256": "4d234a6de03502e2a40f30450515bdbf2d711bc01dbc1b3ff44a65fa44e08ad8",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.3.0/HabitzTrackz-v1.3.0.apk",
+    "apk_size_bytes": 7846208,
+    "sha256": "b5cd43b5f8cd835a889e8f8ad60cbb325b69523b02f8b8d379ea31fd24992e7c",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "Real alarms: a full-screen alarm screen with your wallpaper, label and sound.",
+      "summary": "A cleaner, calmer look: this week at a glance, a habit report, and a proper alarm editor.",
       "whats_new": [
-        "Alarms now open a full-screen alarm screen, even on the lock screen, with the time, your label and Done / Snooze / Dismiss",
-        "Alarm label: write what the alarm should say, like \"Time for protein!\"",
-        "Alarm wallpaper: pick a built-in background or your own photo",
-        "Alarm sound: your phone's default alarm, 5 HabitzTrackz sounds, any phone ringtone, or your own audio file",
-        "The sound fades in gently and keeps ringing until you answer (stops after 10 minutes)",
-        "Test alarm button to try it right away"
+        "New darker, softer design with rounder cards",
+        "Today screen: this week at a glance with a coloured dot for each day",
+        "Habits are now one clean row: tap the circle to finish, long-press for Skip",
+        "Habit report: days since starting, days completed, streak and a month calendar",
+        "Settings are short rows that show the current value; tap to change",
+        "Reminders are compact rows with an on/off switch; tap one to open the alarm editor",
+        "Alarm editor: big time, alarm name, sound with play button, volume, gentle wake-up (off, 10 s, 30 s, 1 min), snooze and wallpaper preview"
       ],
       "bug_fixes": [
-        "Choosing a sound for an alarm now actually changes the sound"
+        "Reminder times on the Today screen follow your phone's 12/24-hour setting"
       ],
-      "security": [
-        "Lock-screen privacy is respected: with \"Hide habit names on lock screen\" on, a locked phone shows only \"Habit alarm\""
-      ]
+      "security": []
     }
   },
   "releases": [
+    {
+      "version_name": "1.3.0",
+      "version_code": 1003000,
+      "release_date": "2026-12-10",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.3.0/HabitzTrackz-v1.3.0.apk",
+      "apk_size_bytes": 7846208,
+      "sha256": "b5cd43b5f8cd835a889e8f8ad60cbb325b69523b02f8b8d379ea31fd24992e7c",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "A cleaner, calmer look: this week at a glance, a habit report, and a proper alarm editor.",
+        "whats_new": [
+          "New darker, softer design with rounder cards",
+          "Today screen: this week at a glance with a coloured dot for each day",
+          "Habits are now one clean row: tap the circle to finish, long-press for Skip",
+          "Habit report: days since starting, days completed, streak and a month calendar",
+          "Settings are short rows that show the current value; tap to change",
+          "Reminders are compact rows with an on/off switch; tap one to open the alarm editor",
+          "Alarm editor: big time, alarm name, sound with play button, volume, gentle wake-up (off, 10 s, 30 s, 1 min), snooze and wallpaper preview"
+        ],
+        "bug_fixes": [
+          "Reminder times on the Today screen follow your phone's 12/24-hour setting"
+        ],
+        "security": []
+      }
+    },
     {
       "version_name": "1.2.0",
       "version_code": 1002000,
