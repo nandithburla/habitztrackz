@@ -42,7 +42,7 @@
    ```
    Run it from `backend/` with `DATABASE_URL` pointing at a local database.
 2. Review the generated file by hand. Migrations must be backward-compatible with the API version that is currently live: add first, remove in a later release.
-3. CI runs upgrade, check, downgrade and upgrade on PostgreSQL 16, plus the test suite.
+3. CI runs upgrade, check, downgrade and upgrade on PostgreSQL 18, plus the test suite.
 4. Merge to `main`. The deploy happens automatically after tests pass, and Render runs `alembic upgrade head` on start.
 
 ## Changing the Android app

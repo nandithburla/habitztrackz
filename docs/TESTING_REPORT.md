@@ -11,7 +11,7 @@ GitHub Actions results are from PR #1 (https://github.com/nandithburla/habitztra
 |---|---|
 | Backend `ruff check` and `ruff format --check` | ✅ clean |
 | Backend `pytest`: 27 tests, run through real Alembic migrations on SQLite | ✅ 27 passed |
-| Backend tests and migration round-trip on **PostgreSQL 16** | ✅ GitHub Actions (`backend.yml`): ruff, Alembic upgrade, check, downgrade and upgrade, pytest |
+| Backend tests and migration round-trip on **PostgreSQL 18** (Neon's version) | ✅ GitHub Actions (`backend.yml`): ruff, Alembic upgrade, check, downgrade and upgrade, pytest |
 | Android unit tests (`testDebugUnitTest`): 24 tests | ✅ 24 passed. HabitzCoreEnginesTest 9, UpdatePolicyTest 9, SecurityTest 6 |
 | Android instrumented tests compile (`compileDebugAndroidTestKotlin`) | ✅ |
 | Instrumented tests on emulators API 28 and 34 (Room migration, database, restore safety) | ✅ GitHub Actions Android CI #5 (commit `f39c275`): `connectedDebugAndroidTest`, all 5 tests including `BackupRestoreSafetyTest`, passed on the API 28 (Android 9) emulator and on the API 34 (Android 14) emulator |

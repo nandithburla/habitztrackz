@@ -27,7 +27,7 @@ It uploads test reports and the debug APK as a 14-day CI artifact. That APK is n
 **Job `instrumented-tests`** runs on emulators at API 28 and API 34 (`reactivecircus/android-emulator-runner`). It runs `connectedDebugAndroidTest`, which includes the Room v1→v2 migration test.
 
 ## Backend CI/CD
-**Job `test`** uses a PostgreSQL 16 service:
+**Job `test`** uses a PostgreSQL 18 service (the same major version as Neon):
 1. `ruff check` and `ruff format --check`.
 2. `alembic upgrade head`, then `alembic check` (no model drift).
 3. Downgrade to base, then upgrade again.
