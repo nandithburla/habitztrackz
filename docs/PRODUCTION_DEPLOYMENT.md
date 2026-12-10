@@ -34,7 +34,7 @@ Everything that can be prepared in code is already on branch `release/production
 1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 18** (Neon's default), and region **AWS Asia Pacific (Singapore)**, next to the Render service in `singapore`. Use database name `habitztrackz`.
 2. Dashboard → **Connect** → turn *Connection pooling* **off** → copy the connection string. It ends with `?sslmode=require`.
 3. Optional but recommended: create a read-only role for backups, then copy its connection string as well.
-4. Alternative to copying by hand: with the Neon CLI (`npm i -g neon`, then `neon login`), run `neon init -y --agent claude-code --org-id <org> --project-id <project> --no-config` in the repository root. It writes `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) to `.env.local`, which is git-ignored. Use the **unpooled** one for Render and backups.
+4. Alternative to copying by hand: with the Neon CLI (`npm i -g neon`, then `neon login`), run `neon init -y --org-id <org> --project-id <project> --no-config` in the repository root. It writes `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) to `.env.local`, which is git-ignored. Use the **unpooled** one for Render and backups.
 
 ## 3. Render (API)
 1. Sign in at https://render.com and connect GitHub.
