@@ -53,7 +53,9 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
                     ReminderAlarmScheduler.isWithinQuietHours(nowHour, prefs.quietHoursStartHour, prefs.quietHoursEndHour)
 
                 if (scheduledToday && status != HabitStatus.COMPLETED && status != HabitStatus.SKIPPED && !blockedByQuiet) {
-                    notificationHelper.showHabitReminder(habit, reminder, prefs.hideHabitNamesOnLockScreen)
+                    // Alarm-style reminders ring with the full-screen alarm; if Android refuses, show the notification.
+                    val rang = reminder.isAlarmStyle && AlarmRingingService.ring(context, habitId, reminderId)
+                    if (!rang) notificationHelper.showHabitReminder(habit, reminder, prefs.hideHabitNamesOnLockScreen)
                     if (repeatIndex + 1 < reminder.repeatCount) {
                         scheduler.scheduleSnoozeOrRepeat(
                             habitId = habitId,

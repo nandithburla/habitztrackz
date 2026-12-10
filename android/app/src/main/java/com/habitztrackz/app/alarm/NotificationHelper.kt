@@ -1,5 +1,6 @@
 package com.habitztrackz.app.alarm
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -31,6 +32,8 @@ class NotificationHelper @Inject constructor(
         const val CHANNEL_REMINDERS = "habitz_reminders"
         const val CHANNEL_ALARMS = "habitz_alarms"
         const val CHANNEL_ACHIEVEMENTS = "habitz_achievements"
+        /** Silent channel for the ringing alarm: the alarm service plays the chosen sound itself. */
+        const val CHANNEL_ALARM_RINGING = "habitz_alarm_ringing"
 
         const val EXTRA_HABIT_ID = "extra_habit_id"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
@@ -73,7 +76,67 @@ class NotificationHelper @Inject constructor(
             description = context.getString(R.string.notification_channel_achievements_desc)
         }
 
-        manager.createNotificationChannels(listOf(reminderChannel, alarmChannel, achievementsChannel))
+        val ringingChannel = NotificationChannel(
+            CHANNEL_ALARM_RINGING,
+            "Ringing alarms",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Shows the alarm screen while an alarm is ringing."
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        manager.createNotificationChannels(listOf(reminderChannel, alarmChannel, achievementsChannel, ringingChannel))
+    }
+
+    /**
+     * The ongoing notification of a ringing alarm. Its full-screen intent opens the alarm screen
+     * (over the lock screen when the phone is locked; as a pop-up when the phone is in use).
+     */
+    fun buildRingingAlarmNotification(alarm: RingingAlarm?): Notification {
+        ensureChannels()
+        val screen = PendingIntent.getActivity(
+            context,
+            AlarmRingingService.NOTIFICATION_ID,
+            Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        fun serviceAction(action: String, code: Int) = PendingIntent.getService(
+            context,
+            AlarmRingingService.NOTIFICATION_ID + code,
+            Intent(context, AlarmRingingService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = alarm?.title ?: context.getString(R.string.app_name)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(if (alarm?.isPreview == true) "Test alarm" else "Alarm")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setSilent(true)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
+            .setVisibility(
+                if (alarm?.hideNamesWhenLocked == true) NotificationCompat.VISIBILITY_PRIVATE
+                else NotificationCompat.VISIBILITY_PUBLIC
+            )
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(context.getString(R.string.app_name))
+                    .setContentText("Alarm")
+                    .build()
+            )
+        if (alarm != null) {
+            builder.addAction(0, context.getString(R.string.action_complete), serviceAction(AlarmRingingService.ACTION_DONE, 1))
+                .addAction(0, "${context.getString(R.string.action_snooze)} ${alarm.snoozeMinutes}m", serviceAction(AlarmRingingService.ACTION_SNOOZE, 2))
+                .addAction(0, "Dismiss", serviceAction(AlarmRingingService.ACTION_DISMISS, 3))
+        }
+        return builder.build()
     }
 
     fun showHabitReminder(

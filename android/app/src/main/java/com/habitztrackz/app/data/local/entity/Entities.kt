@@ -121,7 +121,11 @@ data class HabitReminderEntity(
     val repeatIntervalMinutes: Int = 5,
     val isAlarmStyle: Boolean = false,
     val overrideQuietHours: Boolean = false,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    /** Text shown big on the alarm screen; empty shows the habit name. */
+    @ColumnInfo(defaultValue = "") val label: String = "",
+    /** Alarm screen background: "builtin:<id>", an app-private image path, or null for the default. */
+    val wallpaper: String? = null
 )
 
 @Serializable

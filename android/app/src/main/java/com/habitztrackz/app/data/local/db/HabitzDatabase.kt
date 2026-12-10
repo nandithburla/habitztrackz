@@ -38,7 +38,7 @@ import com.habitztrackz.app.data.local.entity.SocialChallengeCacheEntity
         SocialChallengeCacheEntity::class,
         DashboardLayoutConfigEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class HabitzDatabase : RoomDatabase() {
@@ -76,6 +76,14 @@ abstract class HabitzDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        /** V2 → V3: alarm label and alarm-screen wallpaper per reminder. Existing reminders keep working unchanged. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE habit_reminders ADD COLUMN label TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE habit_reminders ADD COLUMN wallpaper TEXT")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

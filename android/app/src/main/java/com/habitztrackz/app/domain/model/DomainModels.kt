@@ -153,7 +153,11 @@ data class HabitReminder(
     val repeatIntervalMinutes: Int = 5,
     val isAlarmStyle: Boolean = false,
     val overrideQuietHours: Boolean = false,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    /** Text shown on the alarm screen; empty shows the habit name. */
+    val label: String = "",
+    /** Alarm screen background: "builtin:<id>", an app-private image path, or null for the default. */
+    val wallpaper: String? = null
 )
 
 data class Habit(

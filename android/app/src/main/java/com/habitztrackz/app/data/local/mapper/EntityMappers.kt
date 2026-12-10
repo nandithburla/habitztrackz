@@ -173,7 +173,9 @@ fun HabitReminderEntity.toDomain() = HabitReminder(
     repeatIntervalMinutes = repeatIntervalMinutes,
     isAlarmStyle = isAlarmStyle,
     overrideQuietHours = overrideQuietHours,
-    isEnabled = isEnabled
+    isEnabled = isEnabled,
+    label = label,
+    wallpaper = wallpaper
 )
 
 fun HabitReminder.toEntity() = HabitReminderEntity(
@@ -188,7 +190,9 @@ fun HabitReminder.toEntity() = HabitReminderEntity(
     repeatIntervalMinutes = repeatIntervalMinutes,
     isAlarmStyle = isAlarmStyle,
     overrideQuietHours = overrideQuietHours,
-    isEnabled = isEnabled
+    isEnabled = isEnabled,
+    label = label,
+    wallpaper = wallpaper
 )
 
 fun JournalEntryEntity.toDomain() = JournalEntry(

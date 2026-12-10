@@ -1,0 +1,18 @@
+{
+  "summary": "Real alarms: a full-screen alarm screen with your wallpaper, label and sound.",
+  "whats_new": [
+    "Alarms now open a full-screen alarm screen, even on the lock screen, with the time, your label and Done / Snooze / Dismiss",
+    "Alarm label: write what the alarm should say, like \"Time for protein!\"",
+    "Alarm wallpaper: pick a built-in background or your own photo",
+    "Alarm sound: your phone's default alarm, 5 HabitzTrackz sounds, any phone ringtone, or your own audio file",
+    "The sound fades in gently and keeps ringing until you answer (stops after 10 minutes)",
+    "Test alarm button to try it right away"
+  ],
+  "bug_fixes": [
+    "Choosing a sound for an alarm now actually changes the sound"
+  ],
+  "security": [
+    "Lock-screen privacy is respected: with \"Hide habit names on lock screen\" on, a locked phone shows only \"Habit alarm\""
+  ],
+  "mandatory": false
+}

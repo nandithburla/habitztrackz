@@ -333,6 +333,7 @@ fun CreateEditHabitScreen(
             // Reminders & Alarm: a main part of a habit, so not hidden in Advanced Settings
             RemindersCard(
                 reminders = state.reminders,
+                habitName = state.name,
                 onAdd = { h, m, alarm -> viewModel.addReminder(h, m, alarm) },
                 onUpdate = { idx, rem -> viewModel.updateReminder(idx, rem) },
                 onRemove = { idx -> viewModel.removeReminder(idx) }

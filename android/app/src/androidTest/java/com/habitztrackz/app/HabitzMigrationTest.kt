@@ -41,6 +41,10 @@ class HabitzMigrationTest {
                     "VALUES (1, 7, '2026-01-02', 'COMPLETED', 20.0, 20.0, 'DURATION', 'felt good', 2, 2)"
             )
             execSQL(
+                "INSERT INTO habit_reminders (id, habitId, hour, minute, soundUri, vibrate, snoozeMinutes, repeatCount, repeatIntervalMinutes, isAlarmStyle, overrideQuietHours, isEnabled) " +
+                    "VALUES (3, 7, 21, 0, NULL, 1, 10, 1, 5, 1, 0, 1)"
+            )
+            execSQL(
                 "INSERT INTO journal_entries (id, dateIso, content, mood, tagsJson, photoPathsJson, habitNotesJson, createdAtEpochMs, updatedAtEpochMs) " +
                     "VALUES (1, '2026-01-02', 'Private reflection', 'GOOD', '[]', '[\"/data/x/journal_photos/img_1.jpg\"]', '{}', 3, 3)"
             )
@@ -52,7 +56,7 @@ class HabitzMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 2, true, *HabitzDatabase.ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(testDb, 3, true, *HabitzDatabase.ALL_MIGRATIONS)
 
         db.query("SELECT name, targetValue FROM habits WHERE id = 7").use { c ->
             c.moveToFirst(); assertEquals("Read 20 min", c.getString(0)); assertEquals(20.0, c.getDouble(1), 0.0)
@@ -62,6 +66,10 @@ class HabitzMigrationTest {
         }
         db.query("SELECT content, photoPathsJson FROM journal_entries WHERE id = 1").use { c ->
             c.moveToFirst(); assertEquals("Private reflection", c.getString(0)); assertEquals("[\"/data/x/journal_photos/img_1.jpg\"]", c.getString(1))
+        }
+        // v3: existing alarms keep their time and get an empty label and the default wallpaper.
+        db.query("SELECT hour, isAlarmStyle, label, wallpaper FROM habit_reminders WHERE id = 3").use { c ->
+            c.moveToFirst(); assertEquals(21, c.getInt(0)); assertEquals(1, c.getInt(1)); assertEquals("", c.getString(2)); assertEquals(true, c.isNull(3))
         }
         db.query("SELECT displayName, onboardingCompleted FROM local_profile WHERE id = 1").use { c ->
             c.moveToFirst(); assertEquals("Alex", c.getString(0)); assertEquals(1, c.getInt(1))

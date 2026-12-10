@@ -29,6 +29,9 @@ object ImageAndStorageHelper {
     fun habitImagesDir(context: Context): File =
         File(context.filesDir, "habit_images").apply { mkdirs() }
 
+    fun alarmWallpapersDir(context: Context): File =
+        File(context.filesDir, "alarm_wallpapers").apply { mkdirs() }
+
     fun autoBackupsDir(context: Context): File =
         File(context.filesDir, "backups/auto").apply { mkdirs() }
 
