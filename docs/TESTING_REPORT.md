@@ -2,21 +2,24 @@
 
 **Date:** 2026-12-08. **Branch:** `release/production-v1`. **Machine:** Windows 11, JDK 17, Android SDK build-tools 35.0.0, Python 3.12, Node 20+.
 
-Legend: ✅ verified here · ⏳ automated in CI, not yet run (no GitHub repository yet) · ❓ **unverified**, needs a device or the live service.
+Legend: ✅ verified (locally or in GitHub Actions on PR #1) · ❓ **unverified**, needs a device or the live service.
+
+GitHub Actions results are from PR #1 (https://github.com/nandithburla/habitztrackz/pull/1), Android CI run #2 on commit `e784801`.
 
 ## Automated tests
 | Suite | Result |
 |---|---|
 | Backend `ruff check` and `ruff format --check` | ✅ clean |
 | Backend `pytest`: 26 tests, run through real Alembic migrations on SQLite | ✅ 26 passed |
-| Backend tests and migration round-trip on **PostgreSQL 16** | ⏳ `backend.yml` |
+| Backend tests and migration round-trip on **PostgreSQL 16** | ✅ GitHub Actions (`backend.yml`): ruff, Alembic upgrade, check, downgrade and upgrade, pytest |
 | Android unit tests (`testDebugUnitTest`): 24 tests | ✅ 24 passed. HabitzCoreEnginesTest 9, UpdatePolicyTest 9, SecurityTest 6 |
 | Android instrumented tests compile (`compileDebugAndroidTestKotlin`) | ✅ |
-| Room v1→v2 migration test on emulators API 28 and 34 | ⏳ `android-ci.yml` |
-| Android lint | ⏳ report-only in CI |
+| Room v1→v2 migration test on emulators API 28 and 34 | ✅ GitHub Actions: 2 of 2 instrumented tests passed on the API 28 (Android 9) emulator and on the API 34 (Android 14) emulator |
+| Android lint | ✅ 0 errors after the explicit POST_NOTIFICATIONS check (CI run #2 had flagged 2 `MissingPermission` errors). 104 warnings are not blocking |
 | Website ESLint (zero warnings), Vite build, bundle validation | ✅ |
 | `release_metadata.py`: first release, valid upgrade (history kept), same versionCode refused, changed certificate refused | ✅ |
-| Workflow YAML parses; jobs as designed | ✅ syntax only. ⏳ real runs on GitHub |
+| Android CI, Backend CI and Website CI on GitHub | ✅ all jobs passed on the PR. Deploy jobs were skipped, as designed, because they run only on `main` |
+| Release, monitoring and db-backup workflows | ❓ have not run yet. They need a tag or the production secrets |
 
 ### What the backend tests cover (24 in `test_challenges.py`, 2 in `test_config.py`)
 - Health and readiness endpoints, the update-manifest redirect, and security headers.
