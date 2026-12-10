@@ -75,7 +75,7 @@ Triggered by `git push origin vX.Y.Z`:
 10. Always delete the keystore from the runner.
 
 ## Required repository settings
-- Actions → Workflow permissions: **Read and write** (needed for the release step).
+- Actions → Workflow permissions: keep **Read repository contents**. Each workflow declares its own `permissions:`; `release.yml` grants itself `contents: write` and `actions: write`.
 - Optional: on the `production` environment, add required reviewers to approve each deploy and release.
 - Recommended branch protection on `main`: require the Android CI, Backend `test` and Website `build` checks, and let `github-actions[bot]` push.
 

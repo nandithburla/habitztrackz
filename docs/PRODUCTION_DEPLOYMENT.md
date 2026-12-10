@@ -28,7 +28,7 @@ Everything that can be prepared in code is already on branch `release/production
    git push -u origin main release/production-v1
    ```
 3. Open a pull request from `release/production-v1` to `main`. Wait for **Android CI**, **Backend CI/CD** and **Website CI/CD** to pass, then merge.
-4. Settings → Actions → General → Workflow permissions: choose **Read and write**. The release workflow needs this to commit `website/public/releases.json`. If you protect `main`, allow `github-actions[bot]` to bypass, or the website metadata step will fail.
+4. Settings → Actions → General → Workflow permissions: keep the default **Read repository contents** (least privilege). `release.yml` declares the `contents: write` and `actions: write` it needs in its own `permissions:` block, which is enough to publish the release and commit `website/public/releases.json`. If you protect `main`, allow `github-actions[bot]` to bypass, or the website metadata step will fail.
 
 ## 2. Neon (database)
 1. Sign in at https://neon.com → **New project**. Use name `habitztrackz`, **Postgres 18** (Neon's default), and region **AWS Asia Pacific (Singapore)**, next to the Render service in `singapore`. Use database name `habitztrackz`.
