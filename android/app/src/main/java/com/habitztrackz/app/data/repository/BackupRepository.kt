@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
 import com.habitztrackz.app.core.security.BackupCrypto
+import com.habitztrackz.app.core.security.CredentialCipher
 import com.habitztrackz.app.core.util.ImageAndStorageHelper
 import com.habitztrackz.app.data.datastore.UserPreferencesRepository
 import com.habitztrackz.app.data.local.db.HabitzDatabase
@@ -68,10 +69,33 @@ class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: HabitzDatabase,
     private val preferencesRepository: UserPreferencesRepository,
-    private val json: Json
+    private val json: Json,
+    private val credentialCipher: CredentialCipher
 ) {
     companion object {
         private const val MAX_AUTO_BACKUPS = 7
+        private const val MAX_SAFETY_BACKUPS = 3
+        private const val SAFETY_BACKUP_PREFIX = "habitztrackz_before_restore_"
+
+        // Limits that protect restore from malformed or malicious backup files.
+        const val MAX_BACKUP_BYTES = 150L * 1024 * 1024
+        private const val MAX_PHOTO_BYTES = 20 * 1024 * 1024
+        private const val MAX_PHOTOS = 5_000
+        private const val MAX_HABITS = 5_000
+        private const val MAX_RECORDS = 2_000_000
+        private const val MAX_JOURNAL_ENTRIES = 200_000
+        private val SAFE_PHOTO_NAME = Regex("^[A-Za-z0-9._-]{1,120}\\.(jpg|jpeg|png|webp)$", RegexOption.IGNORE_CASE)
+
+        fun isSafePhotoName(name: String): Boolean = SAFE_PHOTO_NAME.matches(name) && !name.startsWith(".")
+
+        /** Accept only real JPEG / PNG / WebP data. */
+        fun looksLikeImage(bytes: ByteArray): Boolean {
+            if (bytes.size < 12) return false
+            val jpeg = bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
+            val png = bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() && bytes[2] == 'N'.code.toByte()
+            val webp = bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[8] == 'W'.code.toByte()
+            return jpeg || png || webp
+        }
     }
 
     suspend fun buildBackupPayload(includePhotos: Boolean): BackupPayload = withContext(Dispatchers.IO) {
@@ -132,13 +156,9 @@ class BackupRepository @Inject constructor(
                 .orEmpty()
             existing.drop(MAX_AUTO_BACKUPS).forEach { it.delete() }
 
-            // Also mirror to user-selected external SAF folder if configured
-            val externalUriStr = preferencesRepository.getSnapshot().externalBackupTreeUri
-            if (!externalUriStr.isNullOrBlank()) {
-                runCatching {
-                    writeToSafTree(Uri.parse(externalUriStr), file.name, content)
-                }
-            }
+            // Mirror to the user-selected external folder, ALWAYS password-encrypted: files outside the
+            // app sandbox can be read by other apps or copied off the device.
+            mirrorEncryptedToExternalFolder(rawJson = content, baseName = "habitztrackz_auto_$stamp")
 
             file
         }
@@ -156,9 +176,10 @@ class BackupRepository @Inject constructor(
             val file = File(dir, "habitztrackz_backup_$stamp.$ext")
             file.writeText(content)
 
-            val externalUriStr = preferencesRepository.getSnapshot().externalBackupTreeUri
-            if (!externalUriStr.isNullOrBlank()) {
-                runCatching { writeToSafTree(Uri.parse(externalUriStr), file.name, content) }
+            if (password.isNullOrBlank()) {
+                mirrorEncryptedToExternalFolder(rawJson = content, baseName = "habitztrackz_backup_$stamp")
+            } else {
+                mirrorToExternalFolder(file.name, content)
             }
             preferencesRepository.markManualBackupCreated()
             file
@@ -179,6 +200,42 @@ class BackupRepository @Inject constructor(
         }
     }
 
+    private fun safetyBackupsDir(): File = File(context.filesDir, "backups/before_restore").apply { mkdirs() }
+
+    /** The newest copy of the data as it was right before a restore, or null if no restore was made yet. */
+    fun latestSafetyBackup(): File? =
+        safetyBackupsDir().listFiles()
+            ?.filter { it.isFile && it.name.startsWith(SAFETY_BACKUP_PREFIX) && it.name.endsWith(".json") }
+            ?.maxByOrNull { it.lastModified() }
+
+    /**
+     * Saves the current database to app-private storage before a restore changes anything, so a restore of
+     * the wrong file can be undone. Photos are not embedded: restore never deletes or overwrites existing
+     * photo files. The file is written under a temporary name and renamed, so a half-written copy is never kept.
+     */
+    suspend fun createPreRestoreSafetyBackup(): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val content = serializeBackup(includePhotos = false, password = null)
+            val dir = safetyBackupsDir()
+            val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"))
+            val target = File(dir, "$SAFETY_BACKUP_PREFIX$stamp.json")
+            val temp = File(dir, "${target.name}.tmp")
+            temp.writeText(content)
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                error("Could not save the safety copy.")
+            }
+            dir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith(SAFETY_BACKUP_PREFIX) && it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() }
+                .orEmpty()
+                .drop(MAX_SAFETY_BACKUPS)
+                .forEach { it.delete() }
+            dir.listFiles()?.filter { it.name.endsWith(".tmp") }?.forEach { it.delete() }
+            target
+        }
+    }
+
     fun listAutoBackups(): List<File> =
         ImageAndStorageHelper.autoBackupsDir(context)
             .listFiles()
@@ -190,6 +247,9 @@ class BackupRepository @Inject constructor(
         rawContent: String,
         password: String? = null
     ): BackupValidationResult = withContext(Dispatchers.IO) {
+        if (rawContent.length > MAX_BACKUP_BYTES) {
+            return@withContext BackupValidationResult(isValid = false, isEncrypted = false, errorMessage = "Backup file is too large.")
+        }
         val trimmed = rawContent.trim()
         val encrypted = BackupCrypto.isEncryptedPayload(trimmed)
         if (encrypted && password.isNullOrBlank()) {
@@ -215,7 +275,7 @@ class BackupRepository @Inject constructor(
             return@withContext BackupValidationResult(
                 isValid = false,
                 isEncrypted = encrypted,
-                errorMessage = "Invalid backup format: ${ex.message}"
+                errorMessage = "This file is not a valid HabitzTrackz backup."
             )
         }
 
@@ -225,6 +285,20 @@ class BackupRepository @Inject constructor(
                 isEncrypted = encrypted,
                 errorMessage = "Unsupported backup app ID or newer schema version (${payload.schemaVersion})."
             )
+        }
+
+        val structuralProblem = when {
+            payload.habits.size > MAX_HABITS || payload.records.size > MAX_RECORDS ||
+                payload.journalEntries.size > MAX_JOURNAL_ENTRIES || payload.embeddedPhotosBase64.size > MAX_PHOTOS ->
+                "Backup contains more items than HabitzTrackz supports."
+            payload.habits.map { it.id }.toSet().size != payload.habits.size -> "Backup contains duplicate habits."
+            payload.habits.any { it.name.isBlank() || it.name.length > 200 } -> "Backup contains an invalid habit."
+            payload.records.any { runCatching { java.time.LocalDate.parse(it.dateIso) }.isFailure } -> "Backup contains invalid dates."
+            payload.journalEntries.any { runCatching { java.time.LocalDate.parse(it.dateIso) }.isFailure } -> "Backup contains invalid journal dates."
+            else -> null
+        }
+        if (structuralProblem != null) {
+            return@withContext BackupValidationResult(isValid = false, isEncrypted = encrypted, errorMessage = structuralProblem)
         }
 
         BackupValidationResult(
@@ -244,15 +318,37 @@ class BackupRepository @Inject constructor(
         mode: RestoreMode
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            // Restore embedded photos first
+            // Nothing is changed until a copy of the current data has been saved. If that fails (for
+            // example the storage is full), the restore is cancelled and the user's data stays untouched.
+            createPreRestoreSafetyBackup().getOrElse { cause ->
+                throw IllegalStateException(
+                    "Could not save a safety copy of your current data, so nothing was changed. Free up some storage and try again.",
+                    cause
+                )
+            }
+
+            // Restore embedded photos. Only safe file names and genuine image data are accepted; anything
+            // else is skipped (path traversal, oversized blobs, non-image content). An existing photo is
+            // never overwritten: a different photo with the same name is saved under a new name.
+            val restoredPhotoPaths = mutableMapOf<String, String>()
             if (payload.embeddedPhotosBase64.isNotEmpty()) {
                 val targetDir = ImageAndStorageHelper.journalPhotosDir(context)
+                val canonicalDir = targetDir.canonicalPath + File.separator
                 payload.embeddedPhotosBase64.forEach { (filename, base64) ->
-                    val safeName = File(filename).name
-                    val bytes = Base64.getDecoder().decode(base64)
-                    File(targetDir, safeName).writeBytes(bytes)
+                    if (!isSafePhotoName(filename) || base64.length > MAX_PHOTO_BYTES * 4L / 3 + 4) return@forEach
+                    val bytes = runCatching { Base64.getDecoder().decode(base64) }.getOrNull() ?: return@forEach
+                    if (bytes.size > MAX_PHOTO_BYTES || !looksLikeImage(bytes)) return@forEach
+                    val target = freePhotoTarget(targetDir, filename, bytes) ?: return@forEach
+                    if (!target.canonicalPath.startsWith(canonicalDir)) return@forEach
+                    if (!target.exists()) target.writeBytes(bytes)
+                    restoredPhotoPaths[filename] = target.absolutePath
                 }
             }
+            // Photo paths are absolute; point them at this device's restored files.
+            fun remapPath(path: String): String = restoredPhotoPaths[File(path).name] ?: path
+            fun remapPathsJson(raw: String): String = runCatching {
+                json.encodeToString(json.decodeFromString<List<String>>(raw).map(::remapPath))
+            }.getOrDefault(raw)
 
             db.withTransaction {
                 if (mode == RestoreMode.REPLACE) {
@@ -267,7 +363,7 @@ class BackupRepository @Inject constructor(
 
                 payload.profile?.let {
                     if (mode == RestoreMode.REPLACE || db.profileDao().getProfile() == null) {
-                        db.profileDao().upsertProfile(it)
+                        db.profileDao().upsertProfile(it.copy(photoPath = it.photoPath?.let(::remapPath)))
                     }
                 }
 
@@ -315,7 +411,9 @@ class BackupRepository @Inject constructor(
                 payload.journalEntries.forEach { entry ->
                     val existing = db.journalDao().getEntryByDate(entry.dateIso)
                     if (existing == null || mode == RestoreMode.REPLACE || entry.updatedAtEpochMs >= existing.updatedAtEpochMs) {
-                        db.journalDao().upsertEntry(entry.copy(id = existing?.id ?: 0))
+                        db.journalDao().upsertEntry(
+                            entry.copy(id = existing?.id ?: 0, photoPathsJson = remapPathsJson(entry.photoPathsJson))
+                        )
                     }
                 }
 
@@ -329,6 +427,48 @@ class BackupRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Where to put a restored photo: the original name if it is free or already holds the same image,
+     * otherwise the first free "name_restoredN.ext". Returns null if no free name is found.
+     */
+    private fun freePhotoTarget(dir: File, filename: String, bytes: ByteArray): File? {
+        val original = File(dir, filename)
+        if (!original.exists() || original.readBytes().contentEquals(bytes)) return original
+        val base = filename.substringBeforeLast('.')
+        val ext = filename.substringAfterLast('.')
+        for (n in 1..999) {
+            val candidate = File(dir, "${base}_restored$n.$ext")
+            if (!candidate.exists() || candidate.readBytes().contentEquals(bytes)) return candidate
+        }
+        return null
+    }
+
+    /** Returns false when no external folder or no external-backup password is configured. */
+    private suspend fun mirrorEncryptedToExternalFolder(rawJson: String, baseName: String): Boolean {
+        val prefs = preferencesRepository.getSnapshot()
+        if (prefs.externalBackupTreeUri.isNullOrBlank()) return false
+        val password = credentialCipher.decrypt(prefs.externalBackupPasswordEnc) ?: return false
+        return runCatching {
+            writeToSafTree(Uri.parse(prefs.externalBackupTreeUri), "$baseName.htzenc", BackupCrypto.encrypt(rawJson, password))
+        }.isSuccess
+    }
+
+    private suspend fun mirrorToExternalFolder(displayName: String, alreadyEncrypted: String) {
+        val uri = preferencesRepository.getSnapshot().externalBackupTreeUri ?: return
+        runCatching { writeToSafTree(Uri.parse(uri), displayName, alreadyEncrypted) }
+    }
+
+    suspend fun setExternalBackupPassword(password: String?) {
+        if (password == null) {
+            preferencesRepository.updateExternalBackupPassword(null)
+            return
+        }
+        require(password.length >= BackupCrypto.MIN_PASSWORD_LENGTH) {
+            "Use at least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters."
+        }
+        preferencesRepository.updateExternalBackupPassword(credentialCipher.encrypt(password))
     }
 
     private fun writeToSafTree(treeUri: Uri, displayName: String, content: String) {

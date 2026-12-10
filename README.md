@@ -1,32 +1,74 @@
-# HabitzTrackz V1.0 — Offline-First, Privacy-Focused Android Habit Tracker
+# HabitzTrackz: an offline-first, privacy-focused Android habit tracker
 
-Complete production repository for **HabitzTrackz V1.0**, consisting of:
+| Part | Folder | Production host |
+|---|---|---|
+| Native Android app (Kotlin, Compose, Room, Hilt, Glance, Biometric; minSdk 28, targetSdk 35) | [`android/`](android/) | Signed APK on **GitHub Releases** |
+| Social-challenge API (FastAPI, SQLAlchemy, Alembic) | [`backend/`](backend/) | **Render** Free, using a **Neon** Postgres database |
+| Website (React and Vite, static) | [`website/`](website/) | **Vercel** Hobby |
+| CI/CD | [`.github/workflows/`](.github/workflows/) | GitHub Actions |
 
-1. **[Design System & Technical Architecture](docs/DESIGN_AND_ARCHITECTURE.md)** — Original visual identity (*Kinetic Jade* & *Streak Ember*), Light/Dark Material 3 tokens, 5-tab navigation architecture, full screen inventory & specifications, Room schema, Android platform risk mitigations, and V1.1 forward-compatibility hooks.
-2. **[Native Android App](android/)** — Kotlin + Jetpack Compose + Material 3 + Room + DataStore + Hilt + WorkManager + AlarmManager + AndroidX Biometric + Jetpack Glance Widgets + Retrofit + Kotlin Serialization (`minSdk 28`, `targetSdk 35`).
-3. **[Social Challenges & Updates Backend](backend/)** — Minimal FastAPI + PostgreSQL API powering optional honour-based social challenges (anonymous ID, display name, progress % only) and signed APK release checks.
-4. **[Promotional Website](website/)** — Standalone React + Vite promotional site configured for Vercel (`vercel.json`), featuring Home, About, Features, Screenshots, APK Download, Release Notes, Contact, Privacy Policy, and Terms of Use (zero web tracker, zero accounts).
+Personal habit data never leaves the phone. There are no accounts, no telemetry and no AWS.
 
-## Quick Verification Commands
+## Documentation
+| Topic | Doc |
+|---|---|
+| Audit findings and fixes | [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) |
+| Architecture and hosting decisions | [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) |
+| **Step-by-step go-live** | [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md) |
+| Workflows | [docs/GITHUB_ACTIONS.md](docs/GITHUB_ACTIONS.md) |
+| Secrets and variables | [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) |
+| Signing and releasing the APK | [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md) |
+| In-app updates | [docs/APP_UPDATE_SYSTEM.md](docs/APP_UPDATE_SYSTEM.md) |
+| Security | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) |
+| Test results and the manual test plan | [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) |
+| Operations | [docs/MAINTENANCE_GUIDE.md](docs/MAINTENANCE_GUIDE.md) |
+| Design system | [docs/DESIGN_AND_ARCHITECTURE.md](docs/DESIGN_AND_ARCHITECTURE.md) |
 
-### Android (Unit Tests + APK Build)
+## Local development
+Android: unit tests and a debug APK. Run these from `android/`.
 ```powershell
-cd android
-gradle :app:testDebugUnitTest :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
-Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
 
-### Backend (FastAPI + PostgreSQL)
+Backend: run these from `backend/`. The first time, create a virtual environment and install the dev requirements:
 ```powershell
-cd backend
-pytest -v
-# Or run with PostgreSQL 16 via Docker:
-docker compose up --build
+python -m venv .venv
+```
+```powershell
+.\.venv\Scripts\pip install -r requirements-dev.txt
+```
+Then lint and test:
+```powershell
+.\.venv\Scripts\python -m ruff check .
+```
+```powershell
+.\.venv\Scripts\python -m pytest -q
 ```
 
-### Website (Vercel)
+Website: run these from `website/`.
 ```powershell
-cd website
-npm install
+npm ci
+```
+```powershell
+npm run lint
+```
+```powershell
 npm run build
 ```
+```powershell
+npm run validate
+```
+
+## Releasing
+1. Bump `android/version.properties`.
+2. Add `android/release-notes/X.Y.Z.json`.
+3. Merge to `main`.
+4. Push the tag:
+   ```powershell
+   git tag vX.Y.Z
+   ```
+   ```powershell
+   git push origin vX.Y.Z
+   ```
+
+The full procedure is in [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md).

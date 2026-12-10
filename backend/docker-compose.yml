@@ -1,23 +1,24 @@
+# LOCAL DEVELOPMENT ONLY. The credentials below are throwaway values for a local container
+# and are never used in production (production uses Neon via the DATABASE_URL secret on Render).
 services:
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: habitz
-      POSTGRES_PASSWORD: habitz_dev_password
+      POSTGRES_PASSWORD: local_dev_only
       POSTGRES_DB: habitztrackz
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://habitz:habitz_dev_password@postgres:5432/habitztrackz
-      LATEST_VERSION_CODE: "1"
-      LATEST_VERSION_NAME: "1.0.0"
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://habitz:local_dev_only@postgres:5432/habitztrackz
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - postgres
 

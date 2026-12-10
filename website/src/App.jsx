@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const PAGES = [
   { id: 'home', label: 'Home', path: '/' },
@@ -110,7 +110,7 @@ function HomePage({ navigate }) {
           </p>
           <div className="cta-row">
             <button className="btn btn-primary" onClick={() => navigate('download')}>
-              Download APK (v1.0.0)
+              Download APK
             </button>
             <button className="btn btn-secondary" onClick={() => navigate('features')}>
               Explore Features
@@ -236,7 +236,7 @@ function ScreenshotsPage() {
     <section className="page-section">
       <div className="pill">Interface Gallery</div>
       <h1>Clean Material 3 design in Dark &amp; Light themes.</h1>
-      <p className="lead">Consistent spacing, readable typography, zero visual clutter, and restrained feedback across every screen.</p>
+      <p className="lead">Consistent spacing, readable typography, zero visual clutter, and restrained feedback across every screen. (Illustrative previews of the app&apos;s screens.)</p>
       <div className="grid">
         <div className="card">
           <h3>Dashboard · Detailed Mode</h3>
@@ -268,62 +268,151 @@ function ScreenshotsPage() {
   )
 }
 
+const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL || '').trim()
+
+/** Loads /releases.json, published by the tag-driven release workflow. */
+function useReleases() {
+  const [state, setState] = useState({ status: 'loading', data: null })
+  useEffect(() => {
+    let cancelled = false
+    fetch('/releases.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => { if (!cancelled) setState({ status: 'ok', data }) })
+      .catch(() => { if (!cancelled) setState({ status: 'error', data: null }) })
+    return () => { cancelled = true }
+  }, [])
+  return state
+}
+
+const RELEASE_URL_PREFIX = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/download\//
+
+function isPublishableRelease(r) {
+  return Boolean(
+    r && typeof r.apk_url === 'string' && RELEASE_URL_PREFIX.test(r.apk_url) && r.apk_url.endsWith('.apk') &&
+    /^[0-9a-f]{64}$/.test(r.sha256 || '') && /^[0-9a-f]{64}$/.test(r.signing_cert_sha256 || '')
+  )
+}
+
+function formatBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return '—'
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatFingerprint(hex) {
+  return (hex || '').toUpperCase().match(/.{2}/g)?.join(':') || ''
+}
+
+const ANDROID_NAMES = { 28: 'Android 9', 29: 'Android 10', 30: 'Android 11', 31: 'Android 12', 33: 'Android 13', 34: 'Android 14', 35: 'Android 15' }
+
+function NotesList({ title, items }) {
+  if (!items || items.length === 0) return null
+  return (
+    <>
+      <h4 style={{ marginTop: 12 }}>{title}</h4>
+      <ul style={{ marginLeft: 20, marginTop: 6, color: '#94a8a2', display: 'grid', gap: 6 }}>
+        {items.map((x) => <li key={x}>{x}</li>)}
+      </ul>
+    </>
+  )
+}
+
+function NoReleaseCard({ status }) {
+  return (
+    <div className="card" style={{ maxWidth: 680 }}>
+      <h3>{status === 'loading' ? 'Loading release information…' : 'No public release yet'}</h3>
+      {status !== 'loading' && (
+        <p>
+          The first signed release has not been published yet. The download button will appear here automatically
+          once a verified release is available on GitHub Releases.
+        </p>
+      )}
+    </div>
+  )
+}
+
 function DownloadPage() {
+  const { status, data } = useReleases()
+  const latest = data?.latest
+  const ready = status === 'ok' && isPublishableRelease(latest)
+  const apkName = ready ? latest.apk_url.split('/').pop() : ''
   return (
     <section className="page-section">
       <div className="pill">Direct APK Distribution</div>
       <h1>Download HabitzTrackz for Android</h1>
       <p className="lead">
-        Distributed directly as a signed Android APK—no app store tracking required. Built-in update checks verify both SHA-256 and signing certificates before handing off to Android&apos;s PackageInstaller.
+        HabitzTrackz is distributed as a signed Android APK through GitHub Releases. The app can check for updates
+        itself. Before Android&apos;s installer is opened, it verifies the file&apos;s SHA-256 checksum, package name
+        and signing certificate, and it always asks you first.
       </p>
-      <div className="card" style={{ maxWidth: 680 }}>
-        <h3>HabitzTrackz v1.0.0 (Universal Android APK)</h3>
-        <p style={{ marginBottom: 14 }}>
-          Minimum Android version: <strong>Android 9.0 (API 28)</strong> · Target SDK: <strong>Android 15 (API 35)</strong> · License: Proprietary Free Distribution
-        </p>
-        <div className="cta-row" style={{ marginBottom: 18 }}>
-          <a className="btn btn-primary" href="/downloads/HabitzTrackz-v1.0.0.apk" download>
-            Download HabitzTrackz-v1.0.0.apk
-          </a>
+      {!ready ? <NoReleaseCard status={status} /> : (
+        <div className="card" style={{ maxWidth: 720 }}>
+          <h3>HabitzTrackz v{latest.version_name}</h3>
+          <p style={{ marginBottom: 14 }}>
+            Released <strong>{latest.release_date}</strong> · Size <strong>{formatBytes(latest.apk_size_bytes)}</strong> ·
+            Requires <strong>{ANDROID_NAMES[latest.min_sdk] || `API ${latest.min_sdk}`} (API {latest.min_sdk}) or newer</strong>
+          </p>
+          <div className="cta-row" style={{ marginBottom: 18 }}>
+            <a className="btn btn-primary" href={latest.apk_url} rel="noopener">
+              Download {apkName}
+            </a>
+          </div>
+          <h3>Verify the download (optional)</h3>
+          <p>SHA-256 checksum:</p>
+          <div className="code-block" style={{ wordBreak: 'break-all' }}>{latest.sha256}</div>
+          <p>Signing certificate (SHA-256). This never changes between releases:</p>
+          <div className="code-block" style={{ wordBreak: 'break-all' }}>{formatFingerprint(latest.signing_cert_sha256)}</div>
+          <p>
+            On a computer: <code>sha256sum {apkName}</code> (Linux/macOS) or <code>Get-FileHash {apkName}</code> (Windows).
+            The two values must match exactly.
+          </p>
+          <p>
+            <strong>Install:</strong> Open the downloaded APK on your phone and allow your browser to install apps if Android
+            asks. After that, use <em>Settings › About &amp; updates</em> in the app. Updates install over the existing app
+            and keep your data.
+          </p>
+          {data.releases?.length > 1 && (
+            <>
+              <h3 style={{ marginTop: 16 }}>Previous versions</h3>
+              <ul style={{ marginLeft: 20, color: '#94a8a2', display: 'grid', gap: 6 }}>
+                {data.releases.filter((r) => r.version_code !== latest.version_code && isPublishableRelease(r)).map((r) => (
+                  <li key={r.version_code}>
+                    <a href={r.apk_url} rel="noopener">v{r.version_name}</a> — {r.release_date} · SHA-256 <code>{r.sha256.slice(0, 16)}…</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
-        <h3>Verify APK Integrity (Optional)</h3>
-        <div className="code-block">
-          sha256sum HabitzTrackz-v1.0.0.apk
-        </div>
-        <p>
-          <strong>Install instructions:</strong> Open the downloaded APK on your Android device, allow installation from your browser if prompted, and review the Android permission prompt. All future in-app updates require your explicit approval and verify the signing certificate automatically.
-        </p>
-      </div>
+      )}
     </section>
   )
 }
 
 function ReleaseNotesPage() {
+  const { status, data } = useReleases()
+  const releases = status === 'ok' ? (data?.releases || []).filter(isPublishableRelease) : []
   return (
     <section className="page-section">
       <div className="pill">Changelog</div>
       <h1>Release Notes</h1>
-      <div className="card" style={{ marginBottom: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <h3>v1.0.0 — Initial Production Release</h3>
-          <span className="badge badge-done">Current Release</span>
+      {releases.length === 0 && <NoReleaseCard status={status} />}
+      {releases.map((r, i) => (
+        <div className="card" style={{ marginBottom: 18 }} key={r.version_code}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <h3>v{r.version_name} — {r.release_date}</h3>
+            <span className={`badge ${i === 0 ? 'badge-done' : 'badge-partial'}`}>{i === 0 ? 'Current release' : 'Previous'}</span>
+          </div>
+          {r.mandatory && <p style={{ color: '#fbbf24' }}>Required update.</p>}
+          {r.notes?.summary && <p style={{ marginTop: 8 }}>{r.notes.summary}</p>}
+          <NotesList title="What's new" items={r.notes?.whats_new} />
+          <NotesList title="Bug fixes" items={r.notes?.bug_fixes} />
+          <NotesList title="Security improvements" items={r.notes?.security} />
         </div>
-        <ul style={{ marginLeft: 20, marginTop: 10, color: '#94a8a2', display: 'grid', gap: 6 }}>
-          <li>Offline-first Room SQLite local storage with single local profile and zero accounts.</li>
-          <li>All 5 habit types: Yes/No, Measurable Numerical, Duration (with live timer), Quit/Avoid, and Limit.</li>
-          <li>Versioned schedules (Daily, Weekdays, Weekly Target, Interval, Specific Dates) preserving historical records.</li>
-          <li>Minimal, Detailed, and Customizable Template dashboards + Dark &amp; Light Material 3 themes.</li>
-          <li>Weekly, Monthly, and Yearly Heatmaps, Overall &amp; Individual Analytics, and CSV export.</li>
-          <li>Built-in Achievements across 6 categories and Personal Challenges with predefined templates.</li>
-          <li>Daily Journal with mood, tags, habit notes, and compressed local photo storage.</li>
-          <li>Optional honour-based Social Challenges sharing only anonymous ID, display name, and progress %.</li>
-          <li>Biometric lock, lock-screen notification privacy, Glance widgets, AES-256-GCM backups, and verified APK updates.</li>
-        </ul>
-      </div>
+      ))}
 
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <h3>v1.1.0 — Planned Roadmap</h3>
+          <h3>Planned roadmap</h3>
           <span className="badge badge-amber">Upcoming</span>
         </div>
         <ul style={{ marginLeft: 20, marginTop: 10, color: '#94a8a2', display: 'grid', gap: 6 }}>
@@ -338,41 +427,31 @@ function ReleaseNotesPage() {
 }
 
 function ContactPage() {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [message, setMessage] = useState('')
-  const [sent, setSent] = useState(false)
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    const subject = encodeURIComponent(`HabitzTrackz Support from ${name || 'User'}`)
-    const body = encodeURIComponent(`${message}\n\nReply-To: ${email}`)
-    window.location.href = `mailto:support@habitztrackz.app?subject=${subject}&body=${body}`
-    setSent(true)
-  }
-
+  const { data } = useReleases()
+  const repo = typeof data?.repository === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(data.repository) ? data.repository : null
   return (
     <section className="page-section">
       <div className="pill">Contact &amp; Support</div>
       <h1>Get in touch</h1>
-      <p className="lead">Questions, bug reports, or feedback about HabitzTrackz? Reach us directly—this site uses zero tracking scripts.</p>
-      <div className="card" style={{ maxWidth: 580 }}>
-        <form onSubmit={handleSubmit}>
-          <div className="form-field">
-            <label htmlFor="c-name">Name</label>
-            <input id="c-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required />
-          </div>
-          <div className="form-field">
-            <label htmlFor="c-email">Email</label>
-            <input id="c-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
-          </div>
-          <div className="form-field">
-            <label htmlFor="c-msg">Message</label>
-            <textarea id="c-msg" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tell us your Android version and how we can help..." required />
-          </div>
-          <button className="btn btn-primary" type="submit">Open Email Client</button>
-          {sent && <p style={{ marginTop: 10, color: '#2dd4bf' }}>Draft opened for support@habitztrackz.app.</p>}
-        </form>
+      <p className="lead">
+        Questions, bug reports or feedback about HabitzTrackz? This site has no tracking scripts and no contact form
+        that stores your data.
+      </p>
+      <div className="card" style={{ maxWidth: 580, display: 'grid', gap: 12 }}>
+        {repo && (
+          <p>
+            <strong>Bug reports &amp; feature requests:</strong>{' '}
+            <a href={`https://github.com/${repo}/issues`} rel="noopener">github.com/{repo}/issues</a>
+          </p>
+        )}
+        {SUPPORT_EMAIL && (
+          <p><strong>Email:</strong> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+        )}
+        {!repo && !SUPPORT_EMAIL && <p>Support contact details will be published with the first release.</p>}
+        <p>
+          Please include your Android version and the app version (<em>Settings › About &amp; updates</em>). Never send
+          backup files, backup passwords or personal journal content.
+        </p>
       </div>
     </section>
   )
@@ -384,12 +463,14 @@ function PrivacyPage() {
       <div className="pill">Privacy Policy</div>
       <h1>Privacy Policy</h1>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
-        <p><strong>Effective Date:</strong> V1.0 Release</p>
-        <p><strong>1. Offline-First Personal Storage:</strong> HabitzTrackz stores all personal habit names, schedules, check-in records, streaks, analytics, journal entries, moods, tags, and photos strictly on your Android device inside a local Room SQLite database and app-private storage. We do not collect, transmit, or sell personal habit data.</p>
-        <p><strong>2. No Mandatory Accounts or Telemetry:</strong> HabitzTrackz requires no user account, email address, Google sign-in, advertising identifier, or usage analytics tracker.</p>
-        <p><strong>3. Optional Social Challenges:</strong> If you explicitly create or join an online Social Challenge, the app transmits only an anonymous randomly generated participant ID, your chosen display name, and numeric progress percentages (0–100%) for your linked habit. Personal habit titles, private history, notes, journals, and photos are never sent.</p>
-        <p><strong>4. Optional APK Update Checks:</strong> When update checks are enabled, the app requests only the public release version manifest to compare against the installed version code.</p>
-        <p><strong>5. Backups &amp; User Control:</strong> Local automatic backups reside in app-private storage and are removed by Android if you uninstall the app or clear data. Encrypted and unencrypted manual exports are written strictly where you choose.</p>
+        <p><strong>Effective date:</strong> 8 December 2026</p>
+        <p><strong>1. Offline-first personal storage:</strong> HabitzTrackz stores habit names, schedules, check-ins, streaks, analytics, journal entries, moods, tags and photos only on your Android device, in app-private storage. We do not collect, transmit or sell personal habit data.</p>
+        <p><strong>2. No accounts, ads or telemetry:</strong> HabitzTrackz needs no account, email address, Google sign-in, advertising identifier, analytics or crash-reporting SDK.</p>
+        <p><strong>3. Optional social challenges:</strong> These are used only if you create or join one. The app then sends the challenge title and dates, the display name you choose, and one progress percentage (0–100%) per day to the HabitzTrackz challenge server. Habit names, history, notes, journals and photos are never sent. Your access is a random token. The server stores only a one-way hash of it, and the app keeps the token encrypted with the Android Keystore. Challenge data is deleted 7 days after a challenge ends. The server sees your IP address while handling each request and briefly holds it in memory for abuse rate-limiting. It is never stored in the database.</p>
+        <p><strong>4. Update checks:</strong> The app can check for new versions. It downloads a public version file from GitHub Releases, which sends no personal data. You can turn automatic checks off in <em>Settings › About &amp; updates</em>. Downloads come from GitHub, which handles requests under its own privacy policy.</p>
+        <p><strong>5. Backups:</strong> Automatic local backups stay in app-private storage, and Android deletes them if you uninstall the app or clear its data. Backups copied to a folder you choose are always encrypted with a password you set (AES-256-GCM). Manual exports are written only where you choose.</p>
+        <p><strong>6. Hosting providers:</strong> The website is hosted on Vercel, the challenge server on Render and its database on Neon. These providers process connection data such as IP addresses to deliver their services.</p>
+        <p><strong>7. Contact:</strong> See the Contact page.</p>
       </div>
     </section>
   )
@@ -401,7 +482,7 @@ function TermsPage() {
       <div className="pill">Terms of Use</div>
       <h1>Terms of Use</h1>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
-        <p><strong>1. APK Distribution:</strong> HabitzTrackz is distributed as a signed Android APK from the official HabitzTrackz website. Updates are never installed silently and always require explicit user confirmation.</p>
+        <p><strong>1. APK Distribution:</strong> HabitzTrackz is distributed as a signed Android APK through its official GitHub Releases page, linked from this website. Updates are never installed silently and always require explicit user confirmation.</p>
         <p><strong>2. Local Data Responsibility:</strong> Because HabitzTrackz does not operate cloud synchronization for personal habits, you are responsible for keeping external backups prior to uninstalling the app, clearing app data, or switching devices.</p>
         <p><strong>3. Honour-Based Social Challenges:</strong> Online challenges rely on self-reported habit progress percentages. HabitzTrackz does not claim or guarantee anti-cheat verification for self-reported progress.</p>
         <p><strong>4. Notifications &amp; Alarms:</strong> Reminder delivery relies on Android system permissions and device power management. Exact alarm delivery cannot be guaranteed across all OEM battery optimization modes.</p>

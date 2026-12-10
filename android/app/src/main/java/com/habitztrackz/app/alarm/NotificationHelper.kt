@@ -3,7 +3,9 @@ package com.habitztrackz.app.alarm
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -11,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.habitztrackz.app.MainActivity
 import com.habitztrackz.app.R
 import com.habitztrackz.app.domain.model.Achievement
@@ -164,6 +167,11 @@ class NotificationHelper @Inject constructor(
             runCatching { builder.setSound(Uri.parse(reminder.soundUri)) }
         }
 
+        // Android 13+: posting requires the runtime POST_NOTIFICATIONS permission. Skip quietly if it was denied
+        // (Settings shows "Action needed"); runCatching still guards against it being revoked mid-call.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         }
@@ -196,6 +204,9 @@ class NotificationHelper @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
         }

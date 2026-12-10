@@ -275,7 +275,8 @@ data class SocialParticipant(
     val displayName: String,
     val progressPercent: Double,
     val isCreator: Boolean = false,
-    val updatedAtIso: String = ""
+    val updatedAtIso: String = "",
+    val rank: Int = 0
 )
 
 @Serializable
@@ -286,13 +287,24 @@ data class SocialJoinRequest(
     val requestedAtIso: String = ""
 )
 
+enum class SocialMembership(val label: String) {
+    PENDING("Waiting for approval"),
+    APPROVED("Participant"),
+    REJECTED("Request declined"),
+    REMOVED("No longer a participant")
+}
+
 data class SocialChallenge(
     val serverId: String,
     val inviteCode: String,
     val title: String,
     val description: String,
     val isCreator: Boolean,
-    val creatorToken: String? = null,
+    /** Keystore-encrypted participant credential; decrypted only inside SocialChallengeRepository. */
+    val encryptedCredential: String? = null,
+    val myParticipantId: String? = null,
+    val membership: SocialMembership = SocialMembership.APPROVED,
+    val lastSubmittedDayIso: String? = null,
     val linkedHabitId: Long? = null,
     val status: ChallengeStatus = ChallengeStatus.ACTIVE,
     val startDateIso: String,

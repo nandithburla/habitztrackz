@@ -35,7 +35,7 @@ import com.habitztrackz.app.feature.habit.HabitDetailScreen
 import com.habitztrackz.app.feature.habit.HabitHistoryScreen
 import com.habitztrackz.app.feature.journal.JournalScreen
 import com.habitztrackz.app.feature.onboarding.OnboardingScreen
-import com.habitztrackz.app.feature.settings.AppUpdateScreen
+import com.habitztrackz.app.feature.update.AboutUpdatesScreen
 import com.habitztrackz.app.feature.settings.BackupRestoreScreen
 import com.habitztrackz.app.feature.settings.LegalInfoScreen
 import com.habitztrackz.app.feature.settings.NotificationSettingsScreen
@@ -271,7 +271,7 @@ fun HabitzRootScaffold(
             }
 
             composable(Routes.SETTINGS_UPDATES) {
-                AppUpdateScreen(onBack = { navController.popBackStack() })
+                AboutUpdatesScreen(onBack = { navController.popBackStack() })
             }
 
             composable(

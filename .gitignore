@@ -30,3 +30,9 @@ website/.vercel/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local Claude Code preview config
+.claude/
+
+# Neon CLI local link state (neon init)
+.neon

@@ -1,0 +1,98 @@
+name: Website CI/CD
+
+# Vercel's GitHub integration deploys `main` (website/vercel.json "ignoreCommand" skips every other branch).
+# `main` only receives pull requests whose checks passed. The deploy job confirms that production serves
+# this exact build and passes the smoke checks. If a VERCEL_TOKEN secret is set, it deploys with the CLI instead.
+on:
+  pull_request:
+    paths: ["website/**", ".github/workflows/website.yml"]
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Lint, validate, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Validate production bundle
+        run: npm run validate
+
+  deploy:
+    name: Verify Vercel production
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: website-deploy
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # the newest main, including release metadata committed by the release workflow
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Build locally to know which bundle production must serve
+        working-directory: website
+        run: npm ci && npm run build
+      - name: Deploy with the Vercel CLI (only when a token is configured)
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npm install --global vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" > /dev/null
+      - name: Wait until production serves this build
+        run: |
+          test -n "$SITE_URL" || { echo "::error::Repository variable SITE_URL is not set."; exit 1; }
+          want=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' website/dist/index.html | head -1)
+          echo "Expected bundle: $want"
+          for i in $(seq 1 40); do
+            live_html=$(curl -fsS --max-time 30 "$SITE_URL/?ci=$GITHUB_RUN_ID-$i" || true)
+            live_rel=$(curl -fsS --max-time 30 "$SITE_URL/releases.json?ci=$GITHUB_RUN_ID-$i" || true)
+            if echo "$live_html" | grep -qF "$want" && \
+               python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1]) == json.load(open("website/public/releases.json")) else 1)' "$live_rel" 2>/dev/null; then
+              echo "Production serves this build and the current releases.json."; exit 0
+            fi
+            echo "Waiting for the Vercel deployment ($i/40)…"; sleep 20
+          done
+          echo "::error::Production does not serve this build yet. Check the Vercel dashboard for a failed deployment."; exit 1
+      - name: Production smoke checks
+        run: |
+          for path in / /about /features /screenshots /download /release-notes /contact /privacy /terms /releases.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$path")
+            echo "$path -> $code"; test "$code" = "200"
+          done
+          curl -fsS "$SITE_URL/" | grep -q "HabitzTrackz"
+          curl -fsSI "$SITE_URL/" | grep -qi "strict-transport-security"

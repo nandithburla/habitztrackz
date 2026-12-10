@@ -1,0 +1,40 @@
+name: Production monitoring
+
+# Privacy-safe uptime checks: only public health endpoints and pages are requested.
+# A failed run makes GitHub email the repository owner.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Backend readiness (database + migrations)
+        if: env.BACKEND_URL != ''
+        run: |
+          # Free Render services sleep when idle; allow up to ~2 minutes to wake.
+          for i in $(seq 1 8); do
+            if curl -fsS --max-time 30 "$BACKEND_URL/health/ready"; then echo; exit 0; fi
+            sleep 15
+          done
+          echo "::error::Backend not ready at $BACKEND_URL/health/ready"; exit 1
+      - name: Website and download metadata
+        if: env.SITE_URL != ''
+        run: |
+          curl -fsS -o /dev/null "$SITE_URL/"
+          curl -fsS "$SITE_URL/releases.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print('Website latest:', (d.get('latest') or {}).get('version_name', 'none published'))"
+      - name: Update manifest (GitHub Releases)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -L "https://github.com/$REPO/releases/latest/download/update-manifest.json")
+          if [ "$code" = "404" ]; then echo "::notice::No release published yet."; exit 0; fi
+          test "$code" = "200"

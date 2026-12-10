@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -75,15 +76,12 @@ import com.habitztrackz.app.BuildConfig
 import com.habitztrackz.app.alarm.NotificationHelper
 import com.habitztrackz.app.alarm.ReminderAlarmScheduler
 import com.habitztrackz.app.core.components.HabitzCard
+import com.habitztrackz.app.core.security.BackupCrypto
 import com.habitztrackz.app.core.security.BiometricAuthManager
-import com.habitztrackz.app.core.util.ApkUpdateManager
-import com.habitztrackz.app.core.util.ApkVerificationResult
 import com.habitztrackz.app.core.util.AppStorageUsage
 import com.habitztrackz.app.core.util.ImageAndStorageHelper
-import com.habitztrackz.app.core.util.UpdateCheckResult
 import com.habitztrackz.app.data.datastore.UserPreferences
 import com.habitztrackz.app.data.datastore.UserPreferencesRepository
-import com.habitztrackz.app.data.remote.AppUpdateReleaseDto
 import com.habitztrackz.app.data.repository.BackupPayload
 import com.habitztrackz.app.data.repository.BackupRepository
 import com.habitztrackz.app.data.repository.BackupValidationResult
@@ -113,11 +111,10 @@ data class SettingsUiState(
     val profile: LocalProfile? = null,
     val storageUsage: AppStorageUsage? = null,
     val autoBackups: List<File> = emptyList(),
-    val message: String? = null,
-    val updateResult: UpdateCheckResult? = null,
-    val isCheckingUpdate: Boolean = false,
-    val downloadProgress: Float? = null,
-    val verifiedApkFile: File? = null
+    /** Copy of the data saved automatically right before the most recent restore, if any. */
+    val latestSafetyBackup: File? = null,
+    val restoreInProgress: Boolean = false,
+    val message: String? = null
 )
 
 @HiltViewModel
@@ -128,31 +125,28 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val biometricAuthManager: BiometricAuthManager,
     private val reminderScheduler: ReminderAlarmScheduler,
-    private val notificationHelper: NotificationHelper,
-    private val apkUpdateManager: ApkUpdateManager
+    private val notificationHelper: NotificationHelper
 ) : ViewModel() {
 
     private val refreshTick = MutableStateFlow(0)
     private val message = MutableStateFlow<String?>(null)
-    private val updateState = MutableStateFlow<Triple<Boolean, UpdateCheckResult?, Float?>>(Triple(false, null, null))
-    private val verifiedApk = MutableStateFlow<File?>(null)
+    private val restoreInProgress = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.preferencesFlow,
         habitRepository.observeProfile(),
         refreshTick,
-        combine(message, updateState, verifiedApk) { m, u, apk -> Triple(m, u, apk) }
-    ) { prefs, profile, _, (msg, upd, apk) ->
+        message,
+        restoreInProgress
+    ) { prefs, profile, _, msg, restoring ->
         SettingsUiState(
             prefs = prefs,
             profile = profile,
             storageUsage = ImageAndStorageHelper.calculateStorageUsage(appContext),
             autoBackups = backupRepository.listAutoBackups(),
-            message = msg,
-            isCheckingUpdate = upd.first,
-            updateResult = upd.second,
-            downloadProgress = upd.third,
-            verifiedApkFile = apk
+            latestSafetyBackup = backupRepository.latestSafetyBackup(),
+            restoreInProgress = restoring,
+            message = msg
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
@@ -177,10 +171,13 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             preferencesRepository.updateBiometricLock(enabled)
+            // Enabling the lock while using the app keeps this session unlocked; the next open requires auth.
             if (enabled) biometricAuthManager.markUnlocked()
             WidgetRefreshHelper.refreshAll(appContext)
         }
     }
+
+    fun setLockGracePeriod(seconds: Int) = viewModelScope.launch { preferencesRepository.updateLockGracePeriod(seconds) }
 
     fun setHideLockScreenNames(hide: Boolean) = viewModelScope.launch {
         preferencesRepository.updateHideLockScreenNames(hide)
@@ -209,8 +206,13 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.updateDailyAutoBackup(enabled)
     }
 
-    fun setExternalBackupFolder(treeUri: Uri?) = viewModelScope.launch {
+    fun setExternalBackupFolder(treeUri: Uri?, password: String? = null) = viewModelScope.launch {
         if (treeUri != null) {
+            if (password == null || password.length < BackupCrypto.MIN_PASSWORD_LENGTH) {
+                message.value = "Choose a backup password of at least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters."
+                return@launch
+            }
+            backupRepository.setExternalBackupPassword(password)
             runCatching {
                 appContext.contentResolver.takePersistableUriPermission(
                     treeUri,
@@ -218,8 +220,9 @@ class SettingsViewModel @Inject constructor(
                 )
             }
         }
+        if (treeUri == null) backupRepository.setExternalBackupPassword(null)
         preferencesRepository.updateExternalBackupUri(treeUri?.toString())
-        message.value = if (treeUri != null) "External backup folder linked." else "External folder cleared."
+        message.value = if (treeUri != null) "External folder linked. Backups saved there are always password-encrypted." else "External folder cleared."
     }
 
     fun runAutoBackupNow() = viewModelScope.launch {
@@ -233,6 +236,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun exportManualBackup(uri: Uri, includePhotos: Boolean, password: String?) = viewModelScope.launch {
+        if (!password.isNullOrEmpty() && password.length < BackupCrypto.MIN_PASSWORD_LENGTH) {
+            message.value = "Backup password must be at least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters."
+            return@launch
+        }
         backupRepository.exportBackupToUri(uri, includePhotos, password?.ifBlank { null }).fold(
             onSuccess = {
                 habitRepository.evaluateChallengesAndAchievements(LocalDate.now())
@@ -245,7 +252,22 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun readTextFromUri(uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
-            appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n == -1) break
+                    total += n
+                    if (total > BackupRepository.MAX_BACKUP_BYTES) {
+                        message.value = "That file is too large to be a HabitzTrackz backup."
+                        return@runCatching null
+                    }
+                    out.write(buf, 0, n)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
         }.getOrNull()
     }
 
@@ -253,53 +275,51 @@ class SettingsViewModel @Inject constructor(
         backupRepository.validateBackupText(rawText, password)
 
     fun performRestore(payload: BackupPayload, mode: RestoreMode) = viewModelScope.launch {
+        if (!restoreInProgress.compareAndSet(expect = false, update = true)) return@launch
+        try {
+            applyRestore(payload, mode, "Backup restored (${mode.name.lowercase()} mode). A safety copy of your previous data was kept.")
+        } finally {
+            restoreInProgress.value = false
+        }
+    }
+
+    /** Puts back the data exactly as it was before the most recent restore. */
+    fun undoLastRestore() = viewModelScope.launch {
+        if (!restoreInProgress.compareAndSet(expect = false, update = true)) return@launch
+        try {
+            val file = backupRepository.latestSafetyBackup()
+            if (file == null) {
+                message.value = "There is no restore to undo."
+                return@launch
+            }
+            val text = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
+            val result = text?.let { backupRepository.validateBackupText(it, null) }
+            val payload = result?.parsedPayload
+            if (result == null || !result.isValid || payload == null) {
+                message.value = "The safety copy could not be read, so nothing was changed."
+                return@launch
+            }
+            applyRestore(payload, RestoreMode.REPLACE, "Your data from before the last restore is back.")
+        } finally {
+            restoreInProgress.value = false
+        }
+    }
+
+    private suspend fun applyRestore(payload: BackupPayload, mode: RestoreMode, successMessage: String) {
         backupRepository.restoreBackup(payload, mode).fold(
             onSuccess = {
                 reminderScheduler.rescheduleAllReminders()
                 WidgetRefreshHelper.refreshAll(appContext)
-                refreshTick.value++
-                message.value = "Backup restored (${mode.name.lowercase()} mode)."
+                message.value = successMessage
             },
             onFailure = { message.value = "Restore failed: ${it.message}" }
         )
+        refreshTick.value++
     }
 
     fun resetPreferences() = viewModelScope.launch {
         preferencesRepository.resetAllPreferences()
         message.value = "Preferences reset to defaults. Your habits and history were kept intact."
-    }
-
-    fun checkForUpdates() = viewModelScope.launch {
-        updateState.value = Triple(true, null, null)
-        verifiedApk.value = null
-        val result = apkUpdateManager.checkForUpdate()
-        updateState.value = Triple(false, result, null)
-    }
-
-    fun downloadAndVerifyUpdate(release: AppUpdateReleaseDto) = viewModelScope.launch {
-        updateState.value = Triple(false, UpdateCheckResult.UpdateAvailable(release), 0f)
-        val res = apkUpdateManager.downloadAndVerifyApk(release) { progress ->
-            updateState.value = Triple(false, UpdateCheckResult.UpdateAvailable(release), progress)
-        }
-        when (res) {
-            is ApkVerificationResult.Verified -> {
-                verifiedApk.value = res.apkFile
-                updateState.value = Triple(false, UpdateCheckResult.UpdateAvailable(release), 1f)
-                message.value = "APK checksum & signing certificate verified! Ready to install."
-            }
-            is ApkVerificationResult.Failed -> {
-                updateState.value = Triple(false, UpdateCheckResult.Error(res.reason), null)
-                message.value = res.reason
-            }
-        }
-    }
-
-    fun launchInstaller(apkFile: File) {
-        runCatching {
-            appContext.startActivity(apkUpdateManager.buildInstallIntent(apkFile))
-        }.onFailure {
-            message.value = "Could not launch Android package installer: ${it.message}"
-        }
     }
 }
 
@@ -418,7 +438,7 @@ fun SettingsScreen(
                     SettingsNavRow(Icons.Rounded.Security, "Privacy, Profile & Biometric Lock", "Local profile, app lock, lock-screen hiding", onOpenPrivacy)
                     SettingsNavRow(Icons.Rounded.Notifications, "Notifications & Quiet Hours", "Snooze defaults, quiet hours, alarm permissions", onOpenNotifications)
                     SettingsNavRow(Icons.Rounded.Backup, "Backup, Restore & Storage", "Auto-backup (7 kept), AES-256 JSON, storage usage", onOpenBackup)
-                    SettingsNavRow(Icons.Rounded.SystemUpdate, "APK Updates", "Current v${BuildConfig.VERSION_NAME} · Signed APK check", onOpenUpdates)
+                    SettingsNavRow(Icons.Rounded.SystemUpdate, "About & updates", "v${BuildConfig.VERSION_NAME} · Check for updates · Release history", onOpenUpdates)
                 }
             }
 
@@ -523,6 +543,24 @@ fun PrivacySecurityScreen(
                         )
                     }
                     Switch(checked = state.prefs.biometricLockEnabled, onCheckedChange = viewModel::setBiometricLock)
+                }
+                if (state.prefs.biometricLockEnabled) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Lock again after leaving the app for", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BiometricAuthManager.GRACE_PERIOD_OPTIONS.forEach { secs ->
+                            FilterChip(
+                                selected = state.prefs.lockGracePeriodSeconds == secs,
+                                onClick = { viewModel.setLockGracePeriod(secs) },
+                                label = { Text(if (secs == 0) "Immediately" else if (secs < 60) "${secs}s" else "${secs / 60} min") }
+                            )
+                        }
+                    }
+                    Text(
+                        "The app always asks again after it is closed or the phone restarts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -637,9 +675,47 @@ fun BackupRestoreScreen(
     var pendingRestoreRaw by remember { mutableStateOf<String?>(null) }
     var restorePassword by remember { mutableStateOf("") }
     var validationResult by remember { mutableStateOf<BackupValidationResult?>(null) }
+    // Second confirmation before Replace deletes the current data.
+    var confirmReplace by remember { mutableStateOf<BackupValidationResult?>(null) }
+    var confirmUndo by remember { mutableStateOf(false) }
 
+    var pendingFolderUri by remember { mutableStateOf<Uri?>(null) }
+    var folderPassword by remember { mutableStateOf("") }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) viewModel.setExternalBackupFolder(uri)
+        if (uri != null) { folderPassword = ""; pendingFolderUri = uri }
+    }
+    pendingFolderUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingFolderUri = null },
+            title = { Text("Protect external backups") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Backups saved outside the app are encrypted with this password. You will need it to restore them on another phone — HabitzTrackz cannot recover it.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = folderPassword,
+                        onValueChange = { folderPassword = it },
+                        label = { Text("Backup password (min ${BackupCrypto.MIN_PASSWORD_LENGTH} characters)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = folderPassword.length >= BackupCrypto.MIN_PASSWORD_LENGTH,
+                    onClick = {
+                        viewModel.setExternalBackupFolder(uri, folderPassword)
+                        folderPassword = ""
+                        pendingFolderUri = null
+                    }
+                ) { Text("Link folder") }
+            },
+            dismissButton = { TextButton(onClick = { pendingFolderUri = null }) { Text("Cancel") } }
+        )
     }
     val createBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
@@ -740,7 +816,7 @@ fun BackupRestoreScreen(
                     OutlinedTextField(
                         value = manualPassword,
                         onValueChange = { manualPassword = it },
-                        label = { Text("Encryption Password (min 4 chars)") },
+                        label = { Text("Encryption password (min ${BackupCrypto.MIN_PASSWORD_LENGTH} characters)") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -770,18 +846,33 @@ fun BackupRestoreScreen(
             HabitzCard {
                 Text("Restore from Backup", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Backups are validated before restoring. Choose Merge (keep existing data) or Replace (overwrite local database).",
+                    "Backups are validated before restoring. Choose Merge (keep existing data) or Replace (delete current data first). A safety copy of your current data is always saved on this device before anything changes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { restorePicker.launch(arrayOf("*/*")) },
+                    enabled = !state.restoreInProgress,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.Restore, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Select Backup File to Validate & Restore")
+                }
+                state.latestSafetyBackup?.let { safety ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Safety copy saved before the last restore: ${
+                            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                                .format(java.util.Date(safety.lastModified()))
+                        }",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = { confirmUndo = true }, enabled = !state.restoreInProgress) {
+                        Text("Undo last restore")
+                    }
                 }
             }
         }
@@ -828,7 +919,7 @@ fun BackupRestoreScreen(
                             pendingRestoreRaw = null; validationResult = null
                         }) { Text("Merge") }
                         Button(onClick = {
-                            viewModel.performRestore(vr.parsedPayload, RestoreMode.REPLACE)
+                            confirmReplace = vr
                             pendingRestoreRaw = null; validationResult = null
                         }) { Text("Replace") }
                     }
@@ -839,101 +930,60 @@ fun BackupRestoreScreen(
             }
         )
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AppUpdateScreen(
-    onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(state.message) {
-        state.message?.let { snackbarHostState.showSnackbar(it); viewModel.clearMessage() }
+    confirmReplace?.let { vr ->
+        val payload = vr.parsedPayload
+        AlertDialog(
+            onDismissRequest = { confirmReplace = null },
+            title = { Text("Replace all current data?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "This deletes every habit, check-in, schedule, reminder, journal entry, personal challenge and achievement now in HabitzTrackz, and your profile is replaced by the one in the backup.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "The backup contains ${vr.habitsCount} habits, ${vr.recordsCount} records and ${vr.journalsCount} journal entries.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "A safety copy of your current data is saved on this device first. If this was the wrong file, tap \"Undo last restore\" on this screen. Settings, photos and social challenges are not deleted.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (payload != null) viewModel.performRestore(payload, RestoreMode.REPLACE)
+                        confirmReplace = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) { Text("Delete & replace") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReplace = null }) { Text("Cancel") } }
+        )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("APK Updates") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { pad ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HabitzCard {
-                Text("Installed Version: v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Check for updates on app start")
-                    Switch(checked = state.prefs.checkUpdatesOnStartup, onCheckedChange = viewModel::setCheckUpdatesOnStartup)
-                }
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = viewModel::checkForUpdates,
-                    enabled = !state.isCheckingUpdate,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (state.isCheckingUpdate) "Checking..." else "Check for Updates Now")
-                }
-            }
-
-            when (val res = state.updateResult) {
-                is UpdateCheckResult.UpToDate -> {
-                    HabitzCard {
-                        Text("You're up to date!", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("HabitzTrackz v${BuildConfig.VERSION_NAME} is the latest release.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                is UpdateCheckResult.UpdateAvailable -> {
-                    HabitzCard {
-                        Text("New Release: v${res.release.versionName}", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(6.dp))
-                        Text(res.release.releaseNotes, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(12.dp))
-                        state.downloadProgress?.let { p ->
-                            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        if (state.verifiedApkFile != null) {
-                            Button(
-                                onClick = { viewModel.launchInstaller(state.verifiedApkFile!!) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Install Verified Update (Android PackageInstaller)")
-                            }
-                        } else {
-                            Button(
-                                onClick = { viewModel.downloadAndVerifyUpdate(res.release) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Download & Verify APK")
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Updates are never installed silently. HabitzTrackz verifies both SHA-256 integrity and the APK signing certificate before handing off to Android.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                is UpdateCheckResult.Error -> {
-                    HabitzCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
-                        Text(res.message, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                null -> Unit
-            }
-        }
+    if (confirmUndo) {
+        AlertDialog(
+            onDismissRequest = { confirmUndo = false },
+            title = { Text("Undo the last restore?") },
+            text = {
+                Text(
+                    "Your habits, records, journal and achievements go back to how they were right before the last restore. Anything you changed since then is replaced, but a new safety copy of it is saved first.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.undoLastRestore(); confirmUndo = false }) { Text("Undo restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text("Cancel") } }
+        )
     }
 }
 

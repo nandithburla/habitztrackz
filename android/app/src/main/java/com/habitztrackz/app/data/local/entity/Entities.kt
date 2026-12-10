@@ -1,5 +1,6 @@
 package com.habitztrackz.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -184,6 +185,7 @@ data class SocialChallengeCacheEntity(
     val title: String,
     val description: String = "",
     val isCreator: Boolean = false,
+    /** Since DB v2: this participant's credential, encrypted with an Android Keystore key ("ks1:…"). */
     val creatorToken: String? = null,
     val linkedHabitId: Long? = null,
     val status: String = "ACTIVE",
@@ -192,7 +194,10 @@ data class SocialChallengeCacheEntity(
     val myProgressPercent: Double = 0.0,
     val participantsJson: String = "[]",
     val pendingJoinRequestsJson: String = "[]",
-    val lastSyncedAtEpochMs: Long = System.currentTimeMillis()
+    val lastSyncedAtEpochMs: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "NULL") val myParticipantId: String? = null,
+    @ColumnInfo(defaultValue = "APPROVED") val membershipStatus: String = "APPROVED",
+    @ColumnInfo(defaultValue = "NULL") val lastSubmittedDayIso: String? = null
 )
 
 /**

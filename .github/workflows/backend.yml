@@ -1,0 +1,130 @@
+name: Backend CI/CD
+
+on:
+  pull_request:
+    paths: ["backend/**", "render.yaml", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", "render.yaml", ".github/workflows/backend.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Lint, migrations, tests (PostgreSQL 18)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: habitz_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://ci:ci_only_password@localhost:5432/habitz_ci
+      TEST_DATABASE_URL: postgresql+psycopg://ci:ci_only_password@localhost:5432/habitz_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Validate migrations (upgrade → drift check → downgrade → upgrade)
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+          alembic downgrade base
+      - name: Tests against PostgreSQL
+        run: pytest -q
+      - name: Production configuration guard
+        run: |
+          ENVIRONMENT=production DATABASE_URL=postgresql://u:p@db.example/x CORS_ORIGINS= \
+            python -c "from app.config import Settings; s = Settings(); assert s.is_production; print('production config OK')"
+          if ENVIRONMENT=production DATABASE_URL=sqlite:///x.db python -c "from app.config import Settings; Settings()" 2>/dev/null; then
+            echo "SQLite must be rejected in production"; exit 1; fi
+
+  deploy:
+    name: Verify Render deployment
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: backend-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Trigger Render deploy hook (optional)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          # Normally Render's GitHub integration deploys main by itself (render.yaml: autoDeployTrigger).
+          # A deploy hook is only needed if auto-deploy is switched off.
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
+            echo "Deploy hook triggered."
+          else
+            echo "No deploy hook configured; Render auto-deploys main."
+          fi
+      - name: Wait until this commit is live and healthy
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          test -n "$BACKEND_URL" || { echo "::error::Repository variable BACKEND_URL is not set."; exit 1; }
+          case "$BACKEND_URL" in https://*) ;; *) echo "::error::BACKEND_URL must be https"; exit 1;; esac
+          want="${GITHUB_SHA:0:12}"
+          live=""
+          for i in $(seq 1 50); do
+            live=$(curl -fsS --max-time 60 "$BACKEND_URL/health" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit") or "")' || true)
+            if [ "$live" = "$want" ]; then echo "Commit $want is live."; break; fi
+            # Render deploys only when backend/ changes. If nothing there changed since the live commit, it is current.
+            if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null && git diff --quiet "$live" "$GITHUB_SHA" -- backend/; then
+              echo "Live commit $live already has this backend code (no backend/ changes since)."; break
+            fi
+            echo "Live commit: ${live:-unknown}; waiting for $want ($i/50)…"; sleep 30
+          done
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 60 "$BACKEND_URL/health/ready" | tee /tmp/ready.json | grep -q '"database":"ok"'; then
+              live_now=$(curl -fsS "$BACKEND_URL/health" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit") or "")')
+              if [ "$live_now" = "$want" ] || git diff --quiet "$live_now" "$GITHUB_SHA" -- backend/ 2>/dev/null; then
+                echo "Production API healthy:"; cat /tmp/ready.json; exit 0
+              fi
+            fi
+            echo "Waiting for a healthy API on this code ($i/20)…"; sleep 15
+          done
+          echo "::error::Production API is not healthy on this commit (live: ${live:-unknown})"; exit 1
+      - name: Production smoke checks
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          curl -fsS "$BACKEND_URL/health" | grep -q '"status":"ok"'
+          # Docs are disabled in production; unauthenticated detail requests are refused.
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$BACKEND_URL/docs")" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$BACKEND_URL/api/v1/challenges/00000000-0000-0000-0000-000000000000")" = "404"
+          # Plain HTTP must not serve the API.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "http://${BACKEND_URL#https://}/health" || true)
+          echo "HTTP status for plaintext request: $code"; test "$code" != "200"
