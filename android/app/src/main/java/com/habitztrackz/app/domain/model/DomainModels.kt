@@ -157,7 +157,11 @@ data class HabitReminder(
     /** Text shown on the alarm screen; empty shows the habit name. */
     val label: String = "",
     /** Alarm screen background: "builtin:<id>", an app-private image path, or null for the default. */
-    val wallpaper: String? = null
+    val wallpaper: String? = null,
+    /** Seconds over which the alarm sound fades in; 0 starts at full volume. */
+    val fadeInSeconds: Int = 20,
+    /** Alarm loudness as a percent of the phone's alarm volume. */
+    val alarmVolume: Int = 100
 )
 
 data class Habit(

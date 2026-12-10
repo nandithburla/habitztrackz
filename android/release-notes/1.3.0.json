@@ -1,0 +1,17 @@
+{
+  "summary": "A cleaner, calmer look: this week at a glance, a habit report, and a proper alarm editor.",
+  "whats_new": [
+    "New darker, softer design with rounder cards",
+    "Today screen: this week at a glance with a coloured dot for each day",
+    "Habits are now one clean row: tap the circle to finish, long-press for Skip",
+    "Habit report: days since starting, days completed, streak and a month calendar",
+    "Settings are short rows that show the current value; tap to change",
+    "Reminders are compact rows with an on/off switch; tap one to open the alarm editor",
+    "Alarm editor: big time, alarm name, sound with play button, volume, gentle wake-up (off, 10 s, 30 s, 1 min), snooze and wallpaper preview"
+  ],
+  "bug_fixes": [
+    "Reminder times on the Today screen follow your phone's 12/24-hour setting"
+  ],
+  "security": [],
+  "mandatory": false
+}

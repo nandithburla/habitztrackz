@@ -86,6 +86,12 @@ import com.habitztrackz.app.core.theme.HabitzTheme
 import com.habitztrackz.app.domain.model.HabitStatus
 import com.habitztrackz.app.domain.model.HabitType
 import com.habitztrackz.app.domain.model.HabitWithTodayState
+import com.habitztrackz.app.domain.model.DaySummary
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -215,6 +221,7 @@ fun DashboardScreen(
                 }
             }
 
+            item(key = "week_strip") { WeekStrip(state.weekDays, state.todayDate) }
             item(key = "hero_summary") { DetailedHeroSummary(state) }
 
             val upcomingReminders = state.todayHabits
@@ -366,50 +373,110 @@ fun DashboardScreen(
 @Composable
 private fun DetailedHeroSummary(state: DashboardUiState) {
     val pct = (state.completionFraction * 100).toInt()
+    val remaining = (state.totalScheduledCount - state.completedCount).coerceAtLeast(0)
     HabitzCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CircularProgressRing(progress = state.completionFraction, size = 80.dp, strokeWidth = 9.dp) {
-                Text("$pct%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressRing(progress = state.completionFraction, size = 58.dp, strokeWidth = 7.dp) {
+                Text("$pct%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (state.totalScheduledCount > 0 && state.completedCount == state.totalScheduledCount) {
-                        "Perfect Day Achieved!"
-                    } else {
-                        "${state.completedCount} of ${state.totalScheduledCount} habits done"
+                    when {
+                        state.totalScheduledCount == 0 -> "Nothing scheduled today"
+                        remaining == 0 -> "All done today"
+                        else -> "${state.completedCount} of ${state.totalScheduledCount} done"
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
+                if (remaining > 0) {
+                    Text("$remaining left", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (state.bestActiveStreak > 0) StreakPill(state.bestActiveStreak)
+        }
+    }
+}
+
+/** This week at a glance: green = all done, amber = some done, red = missed, grey = nothing yet. */
+@Composable
+private fun WeekStrip(days: List<DaySummary>, today: java.time.LocalDate) {
+    if (days.isEmpty()) return
+    val semantic = HabitzTheme.semantic
+    Row(Modifier.fillMaxWidth()) {
+        days.forEach { d ->
+            val isToday = d.date == today
+            val future = d.date.isAfter(today)
+            val dot = when {
+                future || d.scheduledCount == 0 -> MaterialTheme.colorScheme.outline
+                d.completedCount == d.scheduledCount -> semantic.statusCompleted
+                d.completedCount > 0 || d.partialCount > 0 -> semantic.streakEmber
+                d.date.isBefore(today) -> semantic.statusMissed
+                else -> MaterialTheme.colorScheme.outline
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(if (isToday) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
-                    text = "${(state.totalScheduledCount - state.completedCount).coerceAtLeast(0)} remaining today",
-                    style = MaterialTheme.typography.bodyMedium,
+                    d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.LocalFireDepartment,
-                        contentDescription = null,
-                        tint = HabitzTheme.semantic.streakEmber,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Top active streak: ${state.bestActiveStreak}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = HabitzTheme.semantic.streakEmber
-                    )
-                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    d.date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (future) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
             }
         }
     }
 }
 
+@Composable
+private fun StreakPill(count: Int) {
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("$count", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(2.dp))
+            Icon(Icons.Rounded.LocalFireDepartment, contentDescription = "day streak", tint = HabitzTheme.semantic.streakEmber, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun CheckCircle(done: Boolean, name: String, onClick: () -> Unit) {
+    val green = HabitzTheme.semantic.statusCompleted
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(if (done) green else Color.Transparent)
+            .border(2.dp, if (done) green else MaterialTheme.colorScheme.outline, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Rounded.Check,
+            contentDescription = if (done) "Mark $name not done" else "Complete $name",
+            tint = if (done) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HabitDashboardCard(
     item: HabitWithTodayState,
@@ -425,132 +492,100 @@ private fun HabitDashboardCard(
 ) {
     val accent = Color(item.habit.colorHex)
     val isDone = item.effectiveStatus == HabitStatus.COMPLETED
+    val isSkipped = item.effectiveStatus == HabitStatus.SKIPPED
     val curVal = item.todayRecord?.progressValue ?: 0.0
     val targetVal = item.activeSchedule.targetValueSnapshot
+    val measurable = item.habit.type == HabitType.NUMERICAL || item.habit.type == HabitType.DURATION || item.habit.type == HabitType.LIMIT
+    var menuOpen by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
 
-    HabitzCard(onClick = onOpenDetail) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Box {
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .combinedClickable(onClick = onOpenDetail, onLongClick = { menuOpen = true })
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = HabitVisualCatalog.iconFor(item.habit.iconName),
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.habit.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val subtitle = when (item.habit.type) {
-                        HabitType.YES_NO -> item.habit.category
-                        HabitType.QUIT_AVOID -> if (isDone) "Avoided today" else "Avoid · ${item.habit.category}"
-                        HabitType.LIMIT -> "${formatNumber(curVal)} / ${formatNumber(targetVal)} ${item.habit.unit} max".trim()
-                        HabitType.NUMERICAL, HabitType.DURATION -> "${formatNumber(curVal)} / ${formatNumber(targetVal)} ${item.habit.unit}".trim()
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(HabitVisualCatalog.iconFor(item.habit.iconName), contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
                     }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (showStreak && item.streak.currentStreak > 0) {
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = "🔥 ${item.streak.currentStreak}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HabitzTheme.semantic.streakEmber
+                            item.habit.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (isDone || isSkipped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                         )
+                        val nextReminder = item.reminders.filter { it.isEnabled }.minByOrNull { it.hour * 60 + it.minute }
+                        val subtitle = when {
+                            isSkipped -> "Skipped today"
+                            item.habit.type == HabitType.QUIT_AVOID -> if (isDone) "Avoided today" else "Avoid"
+                            item.habit.type == HabitType.LIMIT -> "${formatNumber(curVal)} / ${formatNumber(targetVal)} ${item.habit.unit} max".trim()
+                            measurable -> "${formatNumber(curVal)} / ${formatNumber(targetVal)} ${item.habit.unit}".trim()
+                            nextReminder != null -> (if (nextReminder.isAlarmStyle) "⏰ " else "") +
+                                HabitDayClock.formatTime(nextReminder.hour, nextReminder.minute, android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current))
+                            else -> item.habit.category
+                        }
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (showStreak && item.streak.currentStreak > 0) {
+                        StreakPill(item.streak.currentStreak)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    CheckCircle(done = isDone, name = item.habit.name, onClick = onToggleComplete)
+                }
+
+                if (!compact && measurable && !isSkipped) {
+                    Spacer(Modifier.height(12.dp))
+                    val ratio = if (targetVal <= 0.0) 0f else (curVal / targetVal).toFloat().coerceIn(0f, 1f)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LinearProgressIndicator(
+                            progress = { ratio },
+                            color = if (item.effectiveStatus == HabitStatus.MISSED) HabitzTheme.semantic.statusMissed else accent,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        FilledTonalIconButton(onClick = onDecrement, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Remove, contentDescription = "Decrease", modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        FilledTonalIconButton(onClick = onIncrement, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Increase", modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        FilledTonalIconButton(
+                            onClick = if (item.habit.type == HabitType.DURATION) onOpenTimer else onOpenManualEntry,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                if (item.habit.type == HabitType.DURATION) Icons.Rounded.Timer else Icons.Rounded.Edit,
+                                contentDescription = if (item.habit.type == HabitType.DURATION) "Open timer" else "Enter amount",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
-            }
-
-            // Primary Quick Action Control
-            FilledIconButton(
-                onClick = onToggleComplete,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (isDone) HabitzTheme.semantic.statusCompleted else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (isDone) Color.White else MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Icon(Icons.Rounded.Check, contentDescription = "Complete ${item.habit.name}")
             }
         }
-
-        if (!compact && (item.habit.type == HabitType.NUMERICAL || item.habit.type == HabitType.DURATION || item.habit.type == HabitType.LIMIT)) {
-            Spacer(Modifier.height(10.dp))
-            val ratio = if (targetVal <= 0.0) 0f else (curVal / targetVal).toFloat().coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { ratio },
-                color = if (item.effectiveStatus == HabitStatus.MISSED) HabitzTheme.semantic.statusMissed else accent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatusPill(status = item.effectiveStatus)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilledTonalIconButton(onClick = onDecrement, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Decrement", modifier = Modifier.size(18.dp))
-                    }
-                    FilledTonalIconButton(onClick = onIncrement, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Increment", modifier = Modifier.size(18.dp))
-                    }
-                    if (item.habit.type == HabitType.DURATION) {
-                        FilledTonalIconButton(onClick = onOpenTimer, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Timer, contentDescription = "Open timer", modifier = Modifier.size(18.dp))
-                        }
-                    } else {
-                        FilledTonalIconButton(onClick = onOpenManualEntry, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Manual entry", modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    if (!isDone) {
-                        FilledTonalIconButton(onClick = onSkip, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = "Skip today", modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        } else if (!compact && !isDone) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusPill(status = item.effectiveStatus)
-                TextButton(onClick = onSkip) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Skip")
-                }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; onOpenDetail() })
+            if (!isDone && !isSkipped) {
+                DropdownMenuItem(
+                    text = { Text("Skip today") },
+                    leadingIcon = { Icon(Icons.Rounded.SkipNext, contentDescription = null) },
+                    onClick = { menuOpen = false; onSkip() }
+                )
             }
         }
     }
 }
-

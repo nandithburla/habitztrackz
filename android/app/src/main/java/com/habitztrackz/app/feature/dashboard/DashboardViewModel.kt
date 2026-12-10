@@ -19,6 +19,8 @@ import com.habitztrackz.app.domain.model.HabitStatus
 import com.habitztrackz.app.domain.model.HabitType
 import com.habitztrackz.app.domain.model.HabitWithTodayState
 import com.habitztrackz.app.widget.WidgetRefreshHelper
+import com.habitztrackz.app.domain.engine.AnalyticsEngine
+import com.habitztrackz.app.domain.model.DaySummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +48,9 @@ data class DashboardUiState(
     val availableUpdate: ReleaseInfo? = null,
     val snackbarMessage: String? = null,
     val lastUndoHabitId: Long? = null,
-    val lastUndoPreviousRecord: HabitRecord? = null
+    val lastUndoPreviousRecord: HabitRecord? = null,
+    /** This week, first day first: drives the week strip at the top of Today. */
+    val weekDays: List<DaySummary> = emptyList()
 ) {
     val completionFraction: Float
         get() = if (totalScheduledCount == 0) 0f else (completedCount.toFloat() / totalScheduledCount.toFloat()).coerceIn(0f, 1f)
@@ -119,6 +123,18 @@ class DashboardViewModel @Inject constructor(
             matchesCat && matchesSearch
         }
 
+        val weekStart = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(prefs.firstDayOfWeek))
+        val weekDays = (0L until 7L).map { offset ->
+            AnalyticsEngine.computeDaySummary(
+                date = weekStart.plusDays(offset),
+                habits = bundle.habits,
+                versionsByHabit = versionsByHabit,
+                recordsByHabit = recordsByHabit,
+                journalDates = emptySet(),
+                today = today
+            )
+        }
+
         val eligibleForRing = states.filter { it.isScheduledToday && it.effectiveStatus != HabitStatus.PAUSED }
         val completedCount = eligibleForRing.count { it.effectiveStatus == HabitStatus.COMPLETED }
 
@@ -137,7 +153,8 @@ class DashboardViewModel @Inject constructor(
             availableUpdate = upd,
             snackbarMessage = sb.first,
             lastUndoHabitId = sb.second,
-            lastUndoPreviousRecord = sb.third
+            lastUndoPreviousRecord = sb.third,
+            weekDays = weekDays
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
 

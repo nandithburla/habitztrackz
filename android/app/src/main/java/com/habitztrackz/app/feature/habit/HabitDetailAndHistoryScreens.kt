@@ -72,6 +72,20 @@ import com.habitztrackz.app.core.theme.HabitzTheme
 import com.habitztrackz.app.domain.model.HabitStatus
 import com.habitztrackz.app.domain.model.HabitType
 import java.io.File
+import com.habitztrackz.app.domain.model.HabitRecord
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.MoreVert
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,10 +102,12 @@ fun HabitDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var noteDraft by remember(state.todayRecord?.note) { mutableStateOf(state.todayRecord?.note ?: "") }
 
+    var menuOpen by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(habit?.name ?: "Habit Details") },
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -99,14 +115,30 @@ fun HabitDetailScreen(
                 },
                 actions = {
                     if (habit != null) {
-                        IconButton(onClick = { onOpenHistory(habit.id) }) {
-                            Icon(Icons.Rounded.History, contentDescription = "History")
-                        }
                         IconButton(onClick = { onEdit(habit.id) }) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit")
                         }
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete")
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "More")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("History") },
+                                    leadingIcon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                                    onClick = { menuOpen = false; onOpenHistory(habit.id) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (habit.isPaused) "Resume" else "Pause") },
+                                    leadingIcon = { Icon(if (habit.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null) },
+                                    onClick = { menuOpen = false; viewModel.togglePaused() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete") },
+                                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                                    onClick = { menuOpen = false; showDeleteConfirm = true }
+                                )
+                            }
                         }
                     }
                 }
@@ -115,7 +147,7 @@ fun HabitDetailScreen(
     ) { pad ->
         if (habit == null) {
             Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                Text("Loading habit...")
+                CircularProgressIndicator()
             }
             return@Scaffold
         }
@@ -123,201 +155,166 @@ fun HabitDetailScreen(
         val accent = Color(habit.colorHex)
         val curProgress = state.todayRecord?.progressValue ?: 0.0
         val target = state.activeSchedule?.targetValueSnapshot ?: habit.targetValue
+        val measurable = habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION || habit.type == HabitType.LIMIT
+        val isDone = state.todayStatus == HabitStatus.COMPLETED
+        val isSkipped = state.todayStatus == HabitStatus.SKIPPED
+        val daysSinceStart = (java.time.temporal.ChronoUnit.DAYS.between(habit.startDate, state.todayDate) + 1).coerceAtLeast(0)
+        val completedDays = state.records.count { it.status == HabitStatus.COMPLETED }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(pad)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Identity & Today Progress Card
-            HabitzCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // Identity
+            if (habit.customImagePath != null && File(habit.customImagePath).exists()) {
+                AsyncImage(
+                    model = File(habit.customImagePath),
+                    contentDescription = habit.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(68.dp).clip(RoundedCornerShape(20.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier.size(68.dp).clip(RoundedCornerShape(20.dp)).background(accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (habit.customImagePath != null && File(habit.customImagePath).exists()) {
-                        AsyncImage(
-                            model = File(habit.customImagePath),
-                            contentDescription = habit.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(accent.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(HabitVisualCatalog.iconFor(habit.iconName), contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(habit.name, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "${habit.category} · ${habit.type.displayName} · ${habit.priority.label}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    StatusPill(status = state.todayStatus)
+                    Icon(HabitVisualCatalog.iconFor(habit.iconName), contentDescription = null, tint = accent, modifier = Modifier.size(36.dp))
                 }
+            }
+            Column {
+                Text(habit.name, style = MaterialTheme.typography.headlineMedium)
+                val tagline = buildList {
+                    add(habit.category)
+                    if (habit.isPaused) add("Paused")
+                    if (habit.description.isNotBlank()) add(habit.description)
+                }.joinToString(" · ")
+                Text(tagline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
 
-                if (habit.description.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(habit.description, style = MaterialTheme.typography.bodyMedium)
-                }
+            // Big numbers
+            Row(Modifier.fillMaxWidth()) {
+                BigStat("$daysSinceStart", "days", "Since starting", Modifier.weight(1f))
+                BigStat("$completedDays", "days", "Completed", Modifier.weight(1f))
+                BigStat("${state.streak.currentStreak}", "🔥", "Streak · best ${state.streak.longestStreak}", Modifier.weight(1f))
+            }
 
-                Spacer(Modifier.height(14.dp))
-                if (habit.type != HabitType.YES_NO && habit.type != HabitType.QUIT_AVOID) {
+            // Today
+            HabitzCard {
+                if (measurable) {
                     val ratio = if (target <= 0.0) 0f else (curProgress / target).toFloat().coerceIn(0f, 1f)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Today's Progress", style = MaterialTheme.typography.labelLarge)
-                        Text("${formatNumber(curProgress)} / ${formatNumber(target)} ${habit.unit}".trim(), style = MaterialTheme.typography.labelLarge, color = accent)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Today", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("${formatNumber(curProgress)} / ${formatNumber(target)} ${habit.unit}".trim(), style = MaterialTheme.typography.titleMedium, color = accent)
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
                         progress = { ratio },
                         color = accent,
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
                     )
                     Spacer(Modifier.height(12.dp))
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { viewModel.logProgress(state.todayDate, target, explicitComplete = true) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (state.todayStatus == HabitStatus.COMPLETED) "Completed" else "Complete")
-                    }
-                    OutlinedButton(onClick = { viewModel.markSkipped(state.todayDate) }) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Skip")
-                    }
-                }
-
-                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION || habit.type == HabitType.LIMIT) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = { viewModel.incrementToday(-1.0) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Remove, contentDescription = null)
-                            Text("1")
+                            Icon(Icons.Rounded.Remove, contentDescription = "Decrease by 1")
                         }
                         FilledTonalButton(onClick = { viewModel.incrementToday(1.0) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Add, contentDescription = null)
-                            Text("1")
+                            Icon(Icons.Rounded.Add, contentDescription = "Increase by 1")
                         }
-                        if (habit.type == HabitType.DURATION) {
-                            FilledTonalButton(onClick = { showTimerDialog = true }, modifier = Modifier.weight(1.3f)) {
-                                Icon(Icons.Rounded.Timer, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Timer")
-                            }
-                        } else {
-                            FilledTonalButton(onClick = { showManualDialog = true }, modifier = Modifier.weight(1.3f)) {
-                                Text("Manual")
-                            }
+                        FilledTonalButton(
+                            onClick = { if (habit.type == HabitType.DURATION) showTimerDialog = true else showManualDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                if (habit.type == HabitType.DURATION) Icons.Rounded.Timer else Icons.Rounded.Edit,
+                                contentDescription = if (habit.type == HabitType.DURATION) "Timer" else "Enter amount"
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewModel.logProgress(state.todayDate, target, explicitComplete = true) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        colors = if (isDone) ButtonDefaults.buttonColors(containerColor = HabitzTheme.semantic.statusCompleted) else ButtonDefaults.buttonColors()
+                    ) {
+                        Icon(Icons.Rounded.Check, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (isDone) "Done today" else "Mark done")
+                    }
+                    if (!isDone) {
+                        OutlinedButton(onClick = { viewModel.markSkipped(state.todayDate) }, modifier = Modifier.height(50.dp), enabled = !isSkipped) {
+                            Text(if (isSkipped) "Skipped" else "Skip")
                         }
                     }
                 }
             }
 
-            // Streak Card
-            HabitzCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Current Streak", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = HabitzTheme.semantic.streakEmber)
-                            Text("${state.streak.currentStreak}", style = MaterialTheme.typography.headlineMedium)
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Longest Streak", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${state.streak.longestStreak}", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = state.streak.statusExplanation,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            // Month calendar
+            HabitMonthCalendar(
+                records = state.records,
+                startDate = habit.startDate,
+                today = state.todayDate,
+                accent = accent
+            )
 
-            // Individual Habit Analytics Card
+            // Insights
             state.analytics?.let { stats ->
                 HabitzCard {
-                    Text("Performance Overview", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(10.dp))
+                    Text("Insights", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         MetricColumn("Rate", "${(stats.completionRate * 100).toInt()}%")
                         MetricColumn("Done", "${stats.completedCount}")
                         MetricColumn("Skipped", "${stats.skippedCount}")
                         MetricColumn("Missed", "${stats.missedCount}")
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "This month: ${(stats.currentMonthRate * 100).toInt()}% vs Last month: ${(stats.previousMonthRate * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     WeekdayBarChart(rates = stats.weekdayAdherence)
                 }
             }
 
-            // Habit-Specific Note for Today
+            // Note
             HabitzCard {
-                Text("Today's Habit Note", style = MaterialTheme.typography.titleMedium)
+                Text("Note for today", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = noteDraft,
                     onValueChange = { noteDraft = it },
-                    placeholder = { Text("Add a private note for today's check-in...") },
+                    placeholder = { Text("How did it go?") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    OutlinedButton(onClick = { viewModel.togglePaused() }) {
-                        Icon(if (habit.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (habit.isPaused) "Resume Habit" else "Pause Habit")
-                    }
-                    Button(onClick = { viewModel.saveTodayNote(noteDraft) }) {
-                        Text("Save Note")
-                    }
+                if (noteDraft != (state.todayRecord?.note ?: "")) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { viewModel.saveTodayNote(noteDraft) }, modifier = Modifier.align(Alignment.End)) { Text("Save") }
                 }
             }
 
-            // Reminders Summary
-            HabitzCard {
-                Text("Reminders (${state.reminders.size})", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                if (state.reminders.isEmpty()) {
-                    Text("No reminders set. Tap Edit to add reminders.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    state.reminders.forEach { rem ->
+            // Reminders
+            HabitzCard(onClick = { onEdit(habit.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Reminders", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "• ${HabitDayClock.formatTime(rem.hour, rem.minute, state.use24Hour)} · Snooze ${rem.snoozeMinutes}m" +
-                                if (rem.isAlarmStyle) " · Alarm" else "",
-                            style = MaterialTheme.typography.bodyMedium
+                            if (state.reminders.isEmpty()) "None"
+                            else state.reminders.sortedBy { it.hour * 60 + it.minute }.joinToString(", ") {
+                                HabitDayClock.formatTime(it.hour, it.minute, state.use24Hour) + if (it.isAlarmStyle) " ⏰" else ""
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 
@@ -420,6 +417,96 @@ fun HabitHistoryScreen(
                         if (rec.note.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(rec.note, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigStat(value: String, unit: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
+            Spacer(Modifier.width(3.dp))
+            Text(unit, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One month of this habit: filled squares are done days. Arrows move between months. */
+@Composable
+private fun HabitMonthCalendar(records: List<HabitRecord>, startDate: java.time.LocalDate, today: java.time.LocalDate, accent: Color) {
+    var month by remember { mutableStateOf(java.time.YearMonth.from(today)) }
+    val byDate = remember(records) { records.associateBy { it.date } }
+    val firstDow = java.time.temporal.WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek
+    val days = (0L until 7L).map { firstDow.plus(it) }
+    val first = month.atDay(1)
+    val leading = ((first.dayOfWeek.value - firstDow.value) + 7) % 7
+    val cells: List<java.time.LocalDate?> = List(leading) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val semantic = HabitzTheme.semantic
+
+    HabitzCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { month = month.minusMonths(1) }, enabled = month.atEndOfMonth() >= startDate) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month")
+            }
+            Text(
+                month.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault())),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { month = month.plusMonths(1) }, enabled = month < java.time.YearMonth.from(today)) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth()) {
+            days.forEach { d ->
+                Text(
+                    d.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                (0 until 7).forEach { i ->
+                    val date = week.getOrNull(i)
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp)) {
+                        if (date != null) {
+                            val status = byDate[date]?.status
+                            val bg = when {
+                                status == HabitStatus.COMPLETED -> accent
+                                status == HabitStatus.PARTIAL -> accent.copy(alpha = 0.45f)
+                                status == HabitStatus.SKIPPED -> MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                status == HabitStatus.MISSED -> semantic.statusMissed.copy(alpha = 0.35f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            }
+                            val inactive = date.isAfter(today) || date.isBefore(startDate)
+                            Box(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (inactive) bg.copy(alpha = 0.4f) else bg)
+                                    .then(if (date == today) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(12.dp)) else Modifier),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (status == HabitStatus.COMPLETED) {
+                                    Icon(Icons.Rounded.Check, contentDescription = "Done ${date.dayOfMonth}", tint = Color.White, modifier = Modifier.size(18.dp))
+                                } else {
+                                    Text(
+                                        "${date.dayOfMonth}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (inactive) 0.5f else 1f)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.habitztrackz.app.domain.model.HabitReminder
@@ -69,9 +71,19 @@ class RemindersCardTest {
             assertTrue("A reminder added with \"Add alarm\" rings as an alarm", reminders[0].isAlarmStyle)
             assertEquals(0, reminders[0].minute)
         }
+        // The reminder shows as one compact row; tapping it opens the full editor.
+        compose.onNodeWithContentDescription("Edit reminder", substring = true).performClick()
         compose.onNodeWithText("Ring as alarm").assertIsDisplayed()
+        compose.onNodeWithText("Alarm name").performTextInput("Protein time")
+        compose.onNodeWithText("Off").performScrollTo().performClick() // gentle wake-up off
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle {
+            assertEquals("Protein time", reminders[0].label)
+            assertEquals(0, reminders[0].fadeInSeconds)
+        }
 
-        compose.onNodeWithContentDescription("Remove reminder").performClick()
+        compose.onNodeWithContentDescription("Edit reminder", substring = true).performClick()
+        compose.onNodeWithText("Delete").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(reminders.isEmpty()) }
         compose.onNodeWithText("No reminders yet.").assertIsDisplayed()
     }

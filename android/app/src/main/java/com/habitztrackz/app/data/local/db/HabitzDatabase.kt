@@ -38,7 +38,7 @@ import com.habitztrackz.app.data.local.entity.SocialChallengeCacheEntity
         SocialChallengeCacheEntity::class,
         DashboardLayoutConfigEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class HabitzDatabase : RoomDatabase() {
@@ -84,6 +84,14 @@ abstract class HabitzDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /** V3 → V4: per-alarm gentle wake-up (fade-in seconds) and volume. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE habit_reminders ADD COLUMN fadeInSeconds INTEGER NOT NULL DEFAULT 20")
+                db.execSQL("ALTER TABLE habit_reminders ADD COLUMN alarmVolume INTEGER NOT NULL DEFAULT 100")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

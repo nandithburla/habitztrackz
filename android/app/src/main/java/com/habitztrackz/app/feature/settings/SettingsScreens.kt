@@ -104,6 +104,14 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import javax.inject.Inject
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Palette
 
 data class SettingsUiState(
     val prefs: UserPreferences = UserPreferences(),
@@ -339,6 +347,7 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var choice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
@@ -366,88 +375,61 @@ fun SettingsScreen(
         ) {
             item {
                 HabitzCard {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Theme", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { m ->
-                            FilterChip(
-                                selected = state.prefs.themeMode == m,
-                                onClick = { viewModel.setTheme(m) },
-                                label = { Text(m.displayName.substringBefore(" ")) }
-                            )
-                        }
-                    }
+                    SettingsNavRow(Icons.Rounded.Palette, "Theme", state.prefs.themeMode.displayName.substringBefore(" ")) { choice = "theme" }
+                    SettingsSwitchRow(Icons.Rounded.Schedule, "24-hour time", state.prefs.use24HourFormat, viewModel::setUse24Hour)
+                    SettingsNavRow(Icons.Rounded.CalendarMonth, "Week starts on", state.prefs.firstDayOfWeek.prettyName()) { choice = "week" }
+                    SettingsNavRow(Icons.Rounded.WbTwilight, "New day starts at", dayStartLabel(state.prefs.dayStartHour)) { choice = "daystart" }
+                    SettingsNavRow(Icons.Rounded.Straighten, "Units", if (state.prefs.unitSystem == "IMPERIAL") "Imperial" else "Metric") { choice = "units" }
                 }
             }
 
             item {
                 HabitzCard {
-                    Text("Regional, Time & Units", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("24-hour time format")
-                        Switch(checked = state.prefs.use24HourFormat, onCheckedChange = viewModel::setUse24Hour)
-                    }
-                    Text("First day of the week", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY, DayOfWeek.SATURDAY).forEach { d ->
-                            FilterChip(
-                                selected = state.prefs.firstDayOfWeek == d,
-                                onClick = { viewModel.setFirstDayOfWeek(d) },
-                                label = { Text(d.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("Habit-day starts at", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "12 AM", 3 to "3 AM", 4 to "4 AM", 5 to "5 AM").forEach { (hr, lbl) ->
-                            FilterChip(
-                                selected = state.prefs.dayStartHour == hr,
-                                onClick = { viewModel.setDayStartHour(hr) },
-                                label = { Text(lbl) }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("Units", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("METRIC" to "Metric (km, L, kg)", "IMPERIAL" to "Imperial (mi, oz, lb)").forEach { (code, lbl) ->
-                            FilterChip(
-                                selected = state.prefs.unitSystem == code,
-                                onClick = { viewModel.setUnitSystem(code) },
-                                label = { Text(lbl) }
-                            )
-                        }
-                    }
+                    SettingsNavRow(Icons.Rounded.Security, "Privacy & lock", if (state.prefs.biometricLockEnabled) "On" else null, onOpenPrivacy)
+                    SettingsNavRow(Icons.Rounded.Notifications, "Notifications & quiet hours", if (state.prefs.quietHoursEnabled) "Quiet on" else null, onOpenNotifications)
+                    SettingsNavRow(Icons.Rounded.Backup, "Backup & restore", null, onOpenBackup)
                 }
             }
 
             item {
                 HabitzCard {
-                    SettingsNavRow(Icons.Rounded.Security, "Privacy, Profile & Biometric Lock", "Local profile, app lock, lock-screen hiding, screenshots", onOpenPrivacy)
-                    SettingsNavRow(Icons.Rounded.Notifications, "Notifications & Quiet Hours", "Snooze defaults, quiet hours, alarm permissions", onOpenNotifications)
-                    SettingsNavRow(Icons.Rounded.Backup, "Backup, Restore & Storage", "Auto-backup (7 kept), AES-256 JSON, storage usage", onOpenBackup)
-                    SettingsNavRow(Icons.Rounded.SystemUpdate, "About & updates", "v${BuildConfig.VERSION_NAME} · Check for updates · Release history", onOpenUpdates)
+                    SettingsNavRow(Icons.Rounded.SystemUpdate, "About & updates", "v${BuildConfig.VERSION_NAME}", onOpenUpdates)
+                    SettingsNavRow(Icons.Rounded.HelpOutline, "Help", null) { onOpenLegal("help") }
+                    SettingsNavRow(Icons.Rounded.VerifiedUser, "Privacy policy", null) { onOpenLegal("privacy") }
+                    SettingsNavRow(Icons.Rounded.Info, "Terms of use", null) { onOpenLegal("terms") }
                 }
             }
 
             item {
                 HabitzCard {
-                    SettingsNavRow(Icons.Rounded.HelpOutline, "Help & Support", "Offline usage, widgets, backup tips", { onOpenLegal("help") })
-                    SettingsNavRow(Icons.Rounded.VerifiedUser, "Privacy Policy", "What stays on your phone and what is shared", { onOpenLegal("privacy") })
-                    SettingsNavRow(Icons.Rounded.Info, "Terms of Use", "Using HabitzTrackz", { onOpenLegal("terms") })
-                    SettingsNavRow(Icons.Rounded.RestartAlt, "Reset Preferences", "Restore default UI & reminder preferences", { showResetConfirm = true })
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showResetConfirm = true }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(14.dp))
+                        Text("Reset settings", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
     }
 
+    when (choice) {
+        "theme" -> ChoiceDialog("Theme", ThemeMode.entries.map { it to it.displayName.substringBefore(" ") }, state.prefs.themeMode,
+            onPick = viewModel::setTheme, onDismiss = { choice = null })
+        "week" -> ChoiceDialog("Week starts on", listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY, DayOfWeek.SATURDAY).map { it to it.prettyName() },
+            state.prefs.firstDayOfWeek, onPick = viewModel::setFirstDayOfWeek, onDismiss = { choice = null })
+        "daystart" -> ChoiceDialog("New day starts at", listOf(0, 3, 4, 5).map { it to dayStartLabel(it) }, state.prefs.dayStartHour,
+            onPick = viewModel::setDayStartHour, onDismiss = { choice = null })
+        "units" -> ChoiceDialog("Units", listOf("METRIC" to "Metric (km, L, kg)", "IMPERIAL" to "Imperial (mi, oz, lb)"), state.prefs.unitSystem,
+            onPick = viewModel::setUnitSystem, onDismiss = { choice = null })
+    }
+
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset Preferences?") },
+            title = { Text("Reset settings?") },
             text = { Text("This resets theme, quiet hours and regional settings to defaults. Your habits and records are not deleted.") },
             confirmButton = {
                 Button(onClick = {
@@ -464,24 +446,68 @@ fun SettingsScreen(
 private fun SettingsNavRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    value: String?,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (value != null) {
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(4.dp))
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun SettingsSwitchRow(icon: ImageVector, title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(value); onDismiss() }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = value == selected, onClick = { onPick(value); onDismiss() })
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}
+
+private fun DayOfWeek.prettyName() = name.lowercase().replaceFirstChar { it.uppercase() }
+
+private fun dayStartLabel(hour: Int) = when (hour) {
+    0 -> "Midnight"
+    else -> "$hour AM"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

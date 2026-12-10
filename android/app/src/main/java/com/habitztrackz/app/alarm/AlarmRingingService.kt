@@ -74,10 +74,11 @@ class AlarmRingingService : Service() {
         private const val EXTRA_VIBRATE = "vibrate"
         private const val EXTRA_HABIT_NAME = "habit_name"
         private const val EXTRA_SNOOZE = "snooze"
+        private const val EXTRA_FADE = "fade"
+        private const val EXTRA_VOLUME = "volume"
 
         private const val RING_TIMEOUT_MS = 10 * 60_000L
         private const val PREVIEW_TIMEOUT_MS = 60_000L
-        private const val FADE_IN_MS = 20_000L
 
         private val _current = MutableStateFlow<RingingAlarm?>(null)
         /** The alarm ringing now, or null. The alarm screen closes when this becomes null. */
@@ -101,6 +102,8 @@ class AlarmRingingService : Service() {
                 .putExtra(EXTRA_VIBRATE, reminder.vibrate)
                 .putExtra(EXTRA_HABIT_NAME, habitName)
                 .putExtra(EXTRA_SNOOZE, reminder.snoozeMinutes)
+                .putExtra(EXTRA_FADE, reminder.fadeInSeconds)
+                .putExtra(EXTRA_VOLUME, reminder.alarmVolume)
         )
 
         /** Done, Snooze or Dismiss from the alarm screen. */
@@ -140,7 +143,10 @@ class AlarmRingingService : Service() {
                     isPreview = true
                 )
                 goForeground(alarm)
-                startRinging(alarm, intent.getStringExtra(EXTRA_SOUND), intent.getBooleanExtra(EXTRA_VIBRATE, true), PREVIEW_TIMEOUT_MS)
+                startRinging(
+                    alarm, intent.getStringExtra(EXTRA_SOUND), intent.getBooleanExtra(EXTRA_VIBRATE, true), PREVIEW_TIMEOUT_MS,
+                    fadeInSeconds = intent.getIntExtra(EXTRA_FADE, 20), volumePercent = intent.getIntExtra(EXTRA_VOLUME, 100)
+                )
             }
             ACTION_DONE -> finishWith(ReminderActionReceiver.ACTION_COMPLETE)
             ACTION_SNOOZE -> finishWith(ReminderActionReceiver.ACTION_SNOOZE)
@@ -173,7 +179,7 @@ class AlarmRingingService : Service() {
             isPreview = false
         )
         goForeground(alarm)
-        startRinging(alarm, reminder.soundUri, reminder.vibrate, RING_TIMEOUT_MS)
+        startRinging(alarm, reminder.soundUri, reminder.vibrate, RING_TIMEOUT_MS, reminder.fadeInSeconds, reminder.alarmVolume)
     }
 
     private fun goForeground(alarm: RingingAlarm?) {
@@ -182,11 +188,20 @@ class AlarmRingingService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
-    private fun startRinging(alarm: RingingAlarm, sound: String?, vibrate: Boolean, timeoutMs: Long) {
+    private fun startRinging(
+        alarm: RingingAlarm,
+        sound: String?,
+        vibrate: Boolean,
+        timeoutMs: Long,
+        fadeInSeconds: Int,
+        volumePercent: Int
+    ) {
+        val maxVolume = (volumePercent.coerceIn(10, 100)) / 100f
+        val fadeMs = fadeInSeconds.coerceIn(0, 120) * 1000L
         stopSound()
         _current.value = alarm
         notificationHelper.cancelNotification(alarm.habitId, alarm.reminderId)
-        playSound(sound)
+        playSound(sound, if (fadeMs > 0) maxVolume * 0.15f else maxVolume)
         if (vibrate) startVibration()
         ringJob?.cancel()
         ringJob = scope.launch {
@@ -194,8 +209,10 @@ class AlarmRingingService : Service() {
             while (true) {
                 val elapsed = System.currentTimeMillis() - start
                 if (elapsed >= timeoutMs) break
-                val volume = (0.15f + 0.85f * (elapsed.toFloat() / FADE_IN_MS)).coerceAtMost(1f)
-                runCatching { player?.setVolume(volume, volume) }
+                if (fadeMs > 0) {
+                    val volume = maxVolume * (0.15f + 0.85f * (elapsed.toFloat() / fadeMs)).coerceAtMost(1f)
+                    runCatching { player?.setVolume(volume, volume) }
+                }
                 delay(500)
             }
             // Nobody answered: stop ringing but keep a normal reminder so it isn't lost.
@@ -212,7 +229,7 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private fun playSound(sound: String?) {
+    private fun playSound(sound: String?, startVolume: Float) {
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -225,7 +242,7 @@ class AlarmRingingService : Service() {
                 mp.setDataSource(this, uri)
                 mp.isLooping = true
                 mp.prepare()
-                mp.setVolume(0.15f, 0.15f)
+                mp.setVolume(startVolume, startVolume)
                 mp.start()
             }.isSuccess
             if (ok) {

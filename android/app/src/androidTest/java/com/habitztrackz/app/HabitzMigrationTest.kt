@@ -56,7 +56,7 @@ class HabitzMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 3, true, *HabitzDatabase.ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(testDb, 4, true, *HabitzDatabase.ALL_MIGRATIONS)
 
         db.query("SELECT name, targetValue FROM habits WHERE id = 7").use { c ->
             c.moveToFirst(); assertEquals("Read 20 min", c.getString(0)); assertEquals(20.0, c.getDouble(1), 0.0)
@@ -70,6 +70,10 @@ class HabitzMigrationTest {
         // v3: existing alarms keep their time and get an empty label and the default wallpaper.
         db.query("SELECT hour, isAlarmStyle, label, wallpaper FROM habit_reminders WHERE id = 3").use { c ->
             c.moveToFirst(); assertEquals(21, c.getInt(0)); assertEquals(1, c.getInt(1)); assertEquals("", c.getString(2)); assertEquals(true, c.isNull(3))
+        }
+        // v4: existing alarms fade in over 20 s at full volume, as before.
+        db.query("SELECT fadeInSeconds, alarmVolume FROM habit_reminders WHERE id = 3").use { c ->
+            c.moveToFirst(); assertEquals(20, c.getInt(0)); assertEquals(100, c.getInt(1))
         }
         db.query("SELECT displayName, onboardingCompleted FROM local_profile WHERE id = 1").use { c ->
             c.moveToFirst(); assertEquals("Alex", c.getString(0)); assertEquals(1, c.getInt(1))
