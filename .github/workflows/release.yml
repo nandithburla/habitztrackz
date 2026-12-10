@@ -131,10 +131,16 @@ jobs:
       - name: Verify the published release
         run: |
           V="${{ steps.version.outputs.version }}"
-          sleep 5
-          curl -fsSL "https://github.com/$REPO/releases/latest/download/update-manifest.json" -o /tmp/live.json
+          # GitHub's "latest release" redirect can take a little while to point at a new release.
+          for i in $(seq 1 20); do
+            if curl -fsSL --retry 3 --retry-all-errors "https://github.com/$REPO/releases/latest/download/update-manifest.json" -o /tmp/live.json \
+               && python -c "import json,sys; sys.exit(0 if json.load(open('/tmp/live.json'))['latest']['version_name']=='$V' else 1)"; then
+              break
+            fi
+            echo "Waiting for the latest-release link to serve v$V ($i/20)…"; sleep 15
+          done
           python -c "import json,sys; m=json.load(open('/tmp/live.json')); assert m['latest']['version_name']=='$V', m['latest']['version_name']; print('Live manifest OK')"
-          curl -fsSL "https://github.com/$REPO/releases/download/v$V/HabitzTrackz-v$V.apk" -o /tmp/live.apk
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$REPO/releases/download/v$V/HabitzTrackz-v$V.apk" -o /tmp/live.apk
           echo "$(python -c "import json; print(json.load(open('/tmp/live.json'))['latest']['sha256'])")  /tmp/live.apk" | sha256sum -c -
 
       - name: Publish release metadata to the website
