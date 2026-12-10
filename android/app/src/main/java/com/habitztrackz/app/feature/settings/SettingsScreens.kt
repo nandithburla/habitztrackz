@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -110,6 +111,9 @@ data class SettingsUiState(
     val profile: LocalProfile? = null,
     val storageUsage: AppStorageUsage? = null,
     val autoBackups: List<File> = emptyList(),
+    /** Copy of the data saved automatically right before the most recent restore, if any. */
+    val latestSafetyBackup: File? = null,
+    val restoreInProgress: Boolean = false,
     val message: String? = null
 )
 
@@ -126,18 +130,22 @@ class SettingsViewModel @Inject constructor(
 
     private val refreshTick = MutableStateFlow(0)
     private val message = MutableStateFlow<String?>(null)
+    private val restoreInProgress = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.preferencesFlow,
         habitRepository.observeProfile(),
         refreshTick,
-        message
-    ) { prefs, profile, _, msg ->
+        message,
+        restoreInProgress
+    ) { prefs, profile, _, msg, restoring ->
         SettingsUiState(
             prefs = prefs,
             profile = profile,
             storageUsage = ImageAndStorageHelper.calculateStorageUsage(appContext),
             autoBackups = backupRepository.listAutoBackups(),
+            latestSafetyBackup = backupRepository.latestSafetyBackup(),
+            restoreInProgress = restoring,
             message = msg
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
@@ -267,15 +275,46 @@ class SettingsViewModel @Inject constructor(
         backupRepository.validateBackupText(rawText, password)
 
     fun performRestore(payload: BackupPayload, mode: RestoreMode) = viewModelScope.launch {
+        if (!restoreInProgress.compareAndSet(expect = false, update = true)) return@launch
+        try {
+            applyRestore(payload, mode, "Backup restored (${mode.name.lowercase()} mode). A safety copy of your previous data was kept.")
+        } finally {
+            restoreInProgress.value = false
+        }
+    }
+
+    /** Puts back the data exactly as it was before the most recent restore. */
+    fun undoLastRestore() = viewModelScope.launch {
+        if (!restoreInProgress.compareAndSet(expect = false, update = true)) return@launch
+        try {
+            val file = backupRepository.latestSafetyBackup()
+            if (file == null) {
+                message.value = "There is no restore to undo."
+                return@launch
+            }
+            val text = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
+            val result = text?.let { backupRepository.validateBackupText(it, null) }
+            val payload = result?.parsedPayload
+            if (result == null || !result.isValid || payload == null) {
+                message.value = "The safety copy could not be read, so nothing was changed."
+                return@launch
+            }
+            applyRestore(payload, RestoreMode.REPLACE, "Your data from before the last restore is back.")
+        } finally {
+            restoreInProgress.value = false
+        }
+    }
+
+    private suspend fun applyRestore(payload: BackupPayload, mode: RestoreMode, successMessage: String) {
         backupRepository.restoreBackup(payload, mode).fold(
             onSuccess = {
                 reminderScheduler.rescheduleAllReminders()
                 WidgetRefreshHelper.refreshAll(appContext)
-                refreshTick.value++
-                message.value = "Backup restored (${mode.name.lowercase()} mode)."
+                message.value = successMessage
             },
             onFailure = { message.value = "Restore failed: ${it.message}" }
         )
+        refreshTick.value++
     }
 
     fun resetPreferences() = viewModelScope.launch {
@@ -636,6 +675,9 @@ fun BackupRestoreScreen(
     var pendingRestoreRaw by remember { mutableStateOf<String?>(null) }
     var restorePassword by remember { mutableStateOf("") }
     var validationResult by remember { mutableStateOf<BackupValidationResult?>(null) }
+    // Second confirmation before Replace deletes the current data.
+    var confirmReplace by remember { mutableStateOf<BackupValidationResult?>(null) }
+    var confirmUndo by remember { mutableStateOf(false) }
 
     var pendingFolderUri by remember { mutableStateOf<Uri?>(null) }
     var folderPassword by remember { mutableStateOf("") }
@@ -804,18 +846,33 @@ fun BackupRestoreScreen(
             HabitzCard {
                 Text("Restore from Backup", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Backups are validated before restoring. Choose Merge (keep existing data) or Replace (overwrite local database).",
+                    "Backups are validated before restoring. Choose Merge (keep existing data) or Replace (delete current data first). A safety copy of your current data is always saved on this device before anything changes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { restorePicker.launch(arrayOf("*/*")) },
+                    enabled = !state.restoreInProgress,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.Restore, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Select Backup File to Validate & Restore")
+                }
+                state.latestSafetyBackup?.let { safety ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Safety copy saved before the last restore: ${
+                            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                                .format(java.util.Date(safety.lastModified()))
+                        }",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = { confirmUndo = true }, enabled = !state.restoreInProgress) {
+                        Text("Undo last restore")
+                    }
                 }
             }
         }
@@ -862,7 +919,7 @@ fun BackupRestoreScreen(
                             pendingRestoreRaw = null; validationResult = null
                         }) { Text("Merge") }
                         Button(onClick = {
-                            viewModel.performRestore(vr.parsedPayload, RestoreMode.REPLACE)
+                            confirmReplace = vr
                             pendingRestoreRaw = null; validationResult = null
                         }) { Text("Replace") }
                     }
@@ -871,6 +928,61 @@ fun BackupRestoreScreen(
             dismissButton = {
                 TextButton(onClick = { pendingRestoreRaw = null; validationResult = null }) { Text("Cancel") }
             }
+        )
+    }
+
+    confirmReplace?.let { vr ->
+        val payload = vr.parsedPayload
+        AlertDialog(
+            onDismissRequest = { confirmReplace = null },
+            title = { Text("Replace all current data?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "This deletes every habit, check-in, schedule, reminder, journal entry, personal challenge and achievement now in HabitzTrackz, and your profile is replaced by the one in the backup.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "The backup contains ${vr.habitsCount} habits, ${vr.recordsCount} records and ${vr.journalsCount} journal entries.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "A safety copy of your current data is saved on this device first. If this was the wrong file, tap \"Undo last restore\" on this screen. Settings, photos and social challenges are not deleted.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (payload != null) viewModel.performRestore(payload, RestoreMode.REPLACE)
+                        confirmReplace = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) { Text("Delete & replace") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReplace = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (confirmUndo) {
+        AlertDialog(
+            onDismissRequest = { confirmUndo = false },
+            title = { Text("Undo the last restore?") },
+            text = {
+                Text(
+                    "Your habits, records, journal and achievements go back to how they were right before the last restore. Anything you changed since then is replaced, but a new safety copy of it is saved first.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.undoLastRestore(); confirmUndo = false }) { Text("Undo restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text("Cancel") } }
         )
     }
 }

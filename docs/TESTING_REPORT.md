@@ -27,7 +27,7 @@ GitHub Actions results are from PR #1 (https://github.com/nandithburla/habitztra
 - Token authorization:
   - detail requires a valid token
   - one challenge's token does not work on another
-- Join flows: approval, rejection, invalid invite codes, a pending requester withdrawing.
+- Join flows: approval, rejection, invalid invite codes, a pending requester withdrawing. A pending requester sees no leaderboard.
 - Progress:
   - one entry per day, and the leaderboard
   - backdated, future and out-of-range days are rejected
@@ -58,6 +58,14 @@ GitHub Actions results are from PR #1 (https://github.com/nandithburla/habitztra
   - relock honors the grace period and fails closed
   - restored photo names are sanitized
   - only real image bytes are restored
+
+### What the Android instrumented tests cover (5, run on the API 28 and API 34 emulators)
+- `HabitzDatabaseInstrumentedTest` (1): a habit and its record persist in Room.
+- `HabitzMigrationTest` (1): Room v1→v2 keeps existing data.
+- `BackupRestoreSafetyTest` (3):
+  - Replace saves a safety copy first, and restoring that copy ("Undo last restore") brings the old data back
+  - only the newest 3 safety copies are kept, and no half-written copy is left behind
+  - a restored photo never overwrites a different existing photo with the same name, and the journal points at the renamed file
 
 ## Build verification
 | Check | Result |

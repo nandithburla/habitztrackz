@@ -74,6 +74,8 @@ class BackupRepository @Inject constructor(
 ) {
     companion object {
         private const val MAX_AUTO_BACKUPS = 7
+        private const val MAX_SAFETY_BACKUPS = 3
+        private const val SAFETY_BACKUP_PREFIX = "habitztrackz_before_restore_"
 
         // Limits that protect restore from malformed or malicious backup files.
         const val MAX_BACKUP_BYTES = 150L * 1024 * 1024
@@ -198,6 +200,42 @@ class BackupRepository @Inject constructor(
         }
     }
 
+    private fun safetyBackupsDir(): File = File(context.filesDir, "backups/before_restore").apply { mkdirs() }
+
+    /** The newest copy of the data as it was right before a restore, or null if no restore was made yet. */
+    fun latestSafetyBackup(): File? =
+        safetyBackupsDir().listFiles()
+            ?.filter { it.isFile && it.name.startsWith(SAFETY_BACKUP_PREFIX) && it.name.endsWith(".json") }
+            ?.maxByOrNull { it.lastModified() }
+
+    /**
+     * Saves the current database to app-private storage before a restore changes anything, so a restore of
+     * the wrong file can be undone. Photos are not embedded: restore never deletes or overwrites existing
+     * photo files. The file is written under a temporary name and renamed, so a half-written copy is never kept.
+     */
+    suspend fun createPreRestoreSafetyBackup(): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val content = serializeBackup(includePhotos = false, password = null)
+            val dir = safetyBackupsDir()
+            val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"))
+            val target = File(dir, "$SAFETY_BACKUP_PREFIX$stamp.json")
+            val temp = File(dir, "${target.name}.tmp")
+            temp.writeText(content)
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                error("Could not save the safety copy.")
+            }
+            dir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith(SAFETY_BACKUP_PREFIX) && it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() }
+                .orEmpty()
+                .drop(MAX_SAFETY_BACKUPS)
+                .forEach { it.delete() }
+            dir.listFiles()?.filter { it.name.endsWith(".tmp") }?.forEach { it.delete() }
+            target
+        }
+    }
+
     fun listAutoBackups(): List<File> =
         ImageAndStorageHelper.autoBackupsDir(context)
             .listFiles()
@@ -280,9 +318,18 @@ class BackupRepository @Inject constructor(
         mode: RestoreMode
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            // Restore embedded photos first
-            // Restore embedded photos first. Only safe file names and genuine image data are accepted;
-            // anything else is skipped (path traversal, oversized blobs, non-image content).
+            // Nothing is changed until a copy of the current data has been saved. If that fails (for
+            // example the storage is full), the restore is cancelled and the user's data stays untouched.
+            createPreRestoreSafetyBackup().getOrElse { cause ->
+                throw IllegalStateException(
+                    "Could not save a safety copy of your current data, so nothing was changed. Free up some storage and try again.",
+                    cause
+                )
+            }
+
+            // Restore embedded photos. Only safe file names and genuine image data are accepted; anything
+            // else is skipped (path traversal, oversized blobs, non-image content). An existing photo is
+            // never overwritten: a different photo with the same name is saved under a new name.
             val restoredPhotoPaths = mutableMapOf<String, String>()
             if (payload.embeddedPhotosBase64.isNotEmpty()) {
                 val targetDir = ImageAndStorageHelper.journalPhotosDir(context)
@@ -291,9 +338,9 @@ class BackupRepository @Inject constructor(
                     if (!isSafePhotoName(filename) || base64.length > MAX_PHOTO_BYTES * 4L / 3 + 4) return@forEach
                     val bytes = runCatching { Base64.getDecoder().decode(base64) }.getOrNull() ?: return@forEach
                     if (bytes.size > MAX_PHOTO_BYTES || !looksLikeImage(bytes)) return@forEach
-                    val target = File(targetDir, filename)
+                    val target = freePhotoTarget(targetDir, filename, bytes) ?: return@forEach
                     if (!target.canonicalPath.startsWith(canonicalDir)) return@forEach
-                    target.writeBytes(bytes)
+                    if (!target.exists()) target.writeBytes(bytes)
                     restoredPhotoPaths[filename] = target.absolutePath
                 }
             }
@@ -380,6 +427,22 @@ class BackupRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Where to put a restored photo: the original name if it is free or already holds the same image,
+     * otherwise the first free "name_restoredN.ext". Returns null if no free name is found.
+     */
+    private fun freePhotoTarget(dir: File, filename: String, bytes: ByteArray): File? {
+        val original = File(dir, filename)
+        if (!original.exists() || original.readBytes().contentEquals(bytes)) return original
+        val base = filename.substringBeforeLast('.')
+        val ext = filename.substringAfterLast('.')
+        for (n in 1..999) {
+            val candidate = File(dir, "${base}_restored$n.$ext")
+            if (!candidate.exists() || candidate.readBytes().contentEquals(bytes)) return candidate
+        }
+        return null
     }
 
     /** Returns false when no external folder or no external-backup password is configured. */
