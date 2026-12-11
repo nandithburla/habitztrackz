@@ -225,8 +225,12 @@ def test_asks_models_not_to_think_and_rotates_models(client, openrouter):
 
 
 def test_model_that_must_reason_is_retried_without_the_setting(client, openrouter):
-    openrouter.responses = {KEYS[0]: [httpx.Response(400, json={"error": {"message": "reasoning is mandatory"}}),
-                                      _openrouter_ok({"reply": "Okay."})]}
+    openrouter.responses = {
+        KEYS[0]: [
+            httpx.Response(400, json={"error": {"message": "reasoning is mandatory"}}),
+            _openrouter_ok({"reply": "Okay."}),
+        ]
+    }
     assert _ask(client).json()["reply"] == "Okay."
     assert openrouter.calls == [KEYS[0], KEYS[0]]
     assert "reasoning" in openrouter.bodies[0] and "reasoning" not in openrouter.bodies[1]
