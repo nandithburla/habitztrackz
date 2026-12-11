@@ -35,8 +35,10 @@ _lock = threading.Lock()
 
 
 def reset_cooldowns() -> None:
+    global _reasoning_off_rejected
     with _lock:
         _cooldown_until.clear()
+    _reasoning_off_rejected = False
 
 
 def _cooling(index: int, now: float) -> bool:
@@ -71,27 +73,47 @@ def _content(response: httpx.Response) -> str | None:
     return content.strip() if isinstance(content, str) and content.strip() else None
 
 
+# Some models must always reason and answer HTTP 400 when asked not to. Once that happens we stop asking.
+_reasoning_off_rejected = False
+
+
+def _body(messages: list[dict], attempt: int) -> dict:
+    models = settings.openrouter_model_list
+    # Each retry starts with a different model, so one slow or overloaded model does not delay every attempt.
+    shift = attempt % len(models) if models else 0
+    body = {
+        "models": models[shift:] + models[:shift],
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": 400,
+        "response_format": {"type": "json_object"},
+    }
+    if not _reasoning_off_rejected:
+        # The reply is a short JSON object; "thinking" first only adds seconds.
+        body["reasoning"] = {"enabled": False}
+    return body
+
+
 def complete(messages: list[dict]) -> str:
     """Return the model's raw text answer, trying each key in order."""
+    global _reasoning_off_rejected
     keys = settings.openrouter_keys
     if not keys:
         raise AssistantNotConfigured
-    body = {
-        "models": settings.openrouter_model_list,
-        "messages": messages,
-        "temperature": 0.2,
-        "max_tokens": 600,
-        "response_format": {"type": "json_object"},
-    }
     deadline = time.monotonic() + settings.assistant_total_timeout_seconds
     now = time.monotonic()
     order = [i for i in range(len(keys)) if not _cooling(i, now)] or list(range(len(keys)))
+    attempts = [(index, False) for index in order]
+    attempt = 0
 
     with _client() as client:
-        for index in order:
+        while attempts:
+            index, is_retry = attempts.pop(0)
             remaining = deadline - time.monotonic()
             if remaining < 3:
                 break
+            body = _body(messages, attempt)
+            attempt += 1
             try:
                 response = client.post(
                     f"{settings.openrouter_base_url.rstrip('/')}/chat/completions",
@@ -111,6 +133,11 @@ def complete(messages: list[dict]) -> str:
                 if content:
                     return content
                 log.warning("assistant: key #%d returned no usable answer", index + 1)
+                continue
+            if response.status_code == 400 and "reasoning" in body and not is_retry:
+                log.warning("assistant: model refused reasoning settings; retrying without them")
+                _reasoning_off_rejected = True
+                attempts.insert(0, (index, True))
                 continue
             _cool_down(index, response)
             log.warning("assistant: key #%d returned HTTP %d", index + 1, response.status_code)

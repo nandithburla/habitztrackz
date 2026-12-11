@@ -61,7 +61,7 @@ class AssistantRepository @Inject constructor(
         } catch (e: UnknownHostException) {
             AssistantResult.Error("No internet connection. Check your connection and try again.")
         } catch (e: InterruptedIOException) {
-            AssistantResult.Error("The assistant is starting up. Please try again in a moment.")
+            AssistantResult.Error("The assistant took too long to answer. Please try again.")
         } catch (e: IOException) {
             AssistantResult.Error("Couldn't reach the assistant. Check your connection and try again.")
         }

@@ -93,6 +93,7 @@ class AssistantViewModel @Inject constructor(
     private var listenAfterSpeaking = false
     @Volatile private var savedVoice = ""
     private var onTtsReady: (() -> Unit)? = null
+    private var quickState: QuickState = QuickState.None
 
     init {
         viewModelScope.launch { available.value = assistantRepository.isAvailable() }
@@ -124,6 +125,7 @@ class AssistantViewModel @Inject constructor(
     fun newConversation() {
         tts?.stop()
         voiceConversation = false
+        quickState = QuickState.None
         items.value = emptyList()
     }
 
@@ -145,6 +147,24 @@ class AssistantViewModel @Inject constructor(
         if (fromVoice) ensureTts()
         items.value = items.value + ChatItem(ids.incrementAndGet(), fromUser = true, text = message)
         sending.value = true
+
+        // Common commands are understood on the phone: instant, and they work offline.
+        val quick = QuickCommands.handle(message, habits.value, quickState, uiState.value.use24Hour)
+        if (quick != null) {
+            quickState = quick.next
+            viewModelScope.launch {
+                val outcome = quick.action?.let { action ->
+                    runCatching { executor.execute(action, habits.value) }
+                        .getOrElse { ActionOutcome.Failed("Something went wrong while saving. Please try again.") }
+                }
+                val reply = if (outcome is ActionOutcome.Failed) outcome.message else quick.reply
+                addReply(reply, outcome, isError = false)
+                sending.value = false
+            }
+            return
+        }
+        quickState = QuickState.None
+
         viewModelScope.launch {
             val conversation = items.value.filterNot { it.isError }.map {
                 AssistantMessageDto(role = if (it.fromUser) "user" else "assistant", content = it.text)

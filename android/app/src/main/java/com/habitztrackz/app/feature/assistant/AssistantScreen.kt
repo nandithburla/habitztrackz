@@ -1,5 +1,6 @@
 package com.habitztrackz.app.feature.assistant
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -421,9 +422,23 @@ private fun TypingBubble() {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        var seconds by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                seconds++
+            }
+        }
         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         Spacer(Modifier.size(8.dp))
-        Text("Thinking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            when {
+                seconds < 6 -> "Thinking…"
+                seconds < 20 -> "Still working on it…"
+                else -> "Waking up the assistant, almost there…"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

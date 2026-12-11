@@ -211,3 +211,28 @@ def test_keys_never_leak(client, openrouter, caplog):
         assert key not in r.text and key not in status.text
         assert key not in caplog.text
     assert "key #1" in caplog.text
+
+
+def test_asks_models_not_to_think_and_rotates_models(client, openrouter):
+    openrouter.responses = {KEYS[0]: [httpx.ConnectTimeout("slow")], KEYS[1]: [_openrouter_ok({"reply": "Okay."})]}
+    assert _ask(client).status_code == 200
+    first, second = openrouter.bodies
+    assert first["reasoning"] == {"enabled": False}
+    assert first["max_tokens"] <= 400
+    # The retry starts with the next model, so one slow model cannot stall every attempt.
+    assert second["models"][0] == first["models"][1]
+    assert sorted(second["models"]) == sorted(first["models"])
+
+
+def test_model_that_must_reason_is_retried_without_the_setting(client, openrouter):
+    openrouter.responses = {KEYS[0]: [httpx.Response(400, json={"error": {"message": "reasoning is mandatory"}}),
+                                      _openrouter_ok({"reply": "Okay."})]}
+    assert _ask(client).json()["reply"] == "Okay."
+    assert openrouter.calls == [KEYS[0], KEYS[0]]
+    assert "reasoning" in openrouter.bodies[0] and "reasoning" not in openrouter.bodies[1]
+    # Remembered: the next request does not send the setting again.
+    openrouter.calls.clear()
+    openrouter.bodies.clear()
+    openrouter.responses = {KEYS[0]: [_openrouter_ok({"reply": "Hi."})]}
+    assert _ask(client).status_code == 200
+    assert "reasoning" not in openrouter.bodies[0]

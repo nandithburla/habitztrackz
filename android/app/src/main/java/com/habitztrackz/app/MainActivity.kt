@@ -24,6 +24,7 @@ import com.habitztrackz.app.core.security.BiometricAuthManager
 import com.habitztrackz.app.core.theme.HabitzTrackzTheme
 import com.habitztrackz.app.data.datastore.UserPreferences
 import com.habitztrackz.app.data.datastore.UserPreferencesRepository
+import com.habitztrackz.app.data.repository.AssistantRepository
 import com.habitztrackz.app.data.repository.HabitRepository
 import com.habitztrackz.app.feature.lock.BiometricLockScreen
 import com.habitztrackz.app.feature.update.AppUpdateViewModel
@@ -39,6 +40,7 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var preferencesRepository: UserPreferencesRepository
     @Inject lateinit var habitRepository: HabitRepository
     @Inject lateinit var biometricAuthManager: BiometricAuthManager
+    @Inject lateinit var assistantRepository: AssistantRepository
 
     private var deepLinkUri by mutableStateOf<String?>(null)
 
@@ -63,6 +65,11 @@ class MainActivity : FragmentActivity() {
 
         deepLinkUri = intent?.dataString
         lifecycleScope.launch { habitRepository.ensureLocalProfile() }
+        // Wake the assistant's server in the background while the user looks at the app, so it is ready
+        // by the time they speak. Only for people who already turned the assistant on.
+        if (savedInstanceState == null) lifecycleScope.launch {
+            if (preferencesRepository.getSnapshot().assistantConsentGiven) assistantRepository.isAvailable()
+        }
 
         setContent {
             val prefs = preferencesRepository.preferencesFlow

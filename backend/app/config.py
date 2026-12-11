@@ -56,8 +56,8 @@ class Settings(BaseSettings):
     openrouter_models: str = "google/gemma-4-31b-it:free,meta/muse-ember-1.1:free,openrouter/free"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     assistant_referer: str = "https://habitztrackz.vercel.app"
-    assistant_attempt_timeout_seconds: float = 20.0
-    assistant_total_timeout_seconds: float = 50.0
+    assistant_attempt_timeout_seconds: float = 15.0
+    assistant_total_timeout_seconds: float = 40.0
     # Abuse protection: the endpoint is public, so it must not become a free proxy for someone's keys.
     rate_limit_assistant: int = 12  # per client IP per rate_limit_window_seconds
     assistant_daily_limit_per_ip: int = 150

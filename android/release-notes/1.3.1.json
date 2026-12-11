@@ -1,0 +1,14 @@
+{
+  "summary": "A much faster assistant: everyday voice commands now answer instantly.",
+  "whats_new": [
+    "Everyday commands answer instantly, even offline: \"Create a new habit\", \"Drink water at 8 AM\", \"Remind me to read at 9 PM\", \"No reminder\", \"I finished reading\"",
+    "The assistant gets ready in the background when you open the app, so it is quick when you speak",
+    "While it works, the assistant shows what it is doing instead of just \"Thinking…\""
+  ],
+  "bug_fixes": [
+    "Fixed the assistant often failing with \"The assistant is starting up\" after a long wait",
+    "AI replies come back faster: the server skips the model's slow thinking step and moves on from a slow model sooner"
+  ],
+  "security": [],
+  "mandatory": false
+}
