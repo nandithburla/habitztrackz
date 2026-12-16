@@ -334,6 +334,8 @@ fun CreateEditHabitScreen(
             RemindersCard(
                 reminders = state.reminders,
                 habitName = state.name,
+                habitPaused = state.isPaused,
+                onResume = { viewModel.update { it.copy(isPaused = false) } },
                 onAdd = { h, m, alarm -> viewModel.addReminder(h, m, alarm) },
                 onUpdate = { idx, rem -> viewModel.updateReminder(idx, rem) },
                 onRemove = { idx -> viewModel.removeReminder(idx) }

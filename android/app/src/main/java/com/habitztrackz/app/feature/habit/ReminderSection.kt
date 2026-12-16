@@ -133,6 +133,9 @@ private fun exactAlarmsAllowed(context: Context): Boolean =
 fun RemindersCard(
     reminders: List<HabitReminder>,
     habitName: String = "",
+    /** A paused habit's reminders don't ring; the card says so and offers to resume. */
+    habitPaused: Boolean = false,
+    onResume: () -> Unit = {},
     onAdd: (hour: Int, minute: Int, alarm: Boolean) -> Unit,
     onUpdate: (index: Int, reminder: HabitReminder) -> Unit,
     onRemove: (index: Int) -> Unit
@@ -208,6 +211,14 @@ fun RemindersCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        if (reminders.isNotEmpty() && habitPaused) {
+            Spacer(Modifier.height(10.dp))
+            WarningRow(
+                text = "This habit is paused, so its reminders and alarms won't ring.",
+                action = "Resume",
+                onAction = onResume
+            )
+        }
         if (reminders.isNotEmpty() && !notificationsOn) {
             Spacer(Modifier.height(10.dp))
             WarningRow(

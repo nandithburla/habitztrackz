@@ -332,7 +332,8 @@ fun HabitDetailScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Reminders", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (state.reminders.isEmpty()) "None"
+                            if (habit.isPaused && state.reminders.isNotEmpty()) "Paused · reminders won't ring"
+                            else if (state.reminders.isEmpty()) "None"
                             else state.reminders.sortedBy { it.hour * 60 + it.minute }.joinToString(", ") {
                                 HabitDayClock.formatTime(it.hour, it.minute, state.use24Hour) + if (it.isAlarmStyle) " ⏰" else ""
                             },

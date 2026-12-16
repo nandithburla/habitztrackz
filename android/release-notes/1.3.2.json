@@ -1,10 +1,12 @@
 {
-  "summary": "Paused habits are clear now: tapping one asks you to resume it.",
+  "summary": "Clear messages when something can't happen, and paused habits are easy to resume.",
   "whats_new": [
     "Paused habits have their own \"Paused\" group on Today with a pause icon",
-    "Tapping a paused habit asks \"Resume & mark done\", so one tap resumes it and finishes it",
+    "Tapping a paused habit explains it is paused and offers \"Resume & mark done\" in one tap",
     "A paused habit's page shows a Paused card with a Resume button",
-    "Asking the assistant to finish a paused habit resumes it and tells you"
+    "Reminders explain when they won't ring because the habit is paused",
+    "Asking the assistant to finish a paused habit resumes it and tells you",
+    "About & updates is simpler: only the latest version"
   ],
   "bug_fixes": [
     "Marking a paused habit done no longer says \"Completed\" while leaving it in Pending"

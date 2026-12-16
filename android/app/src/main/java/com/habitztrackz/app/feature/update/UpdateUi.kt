@@ -276,11 +276,6 @@ fun AboutUpdatesScreen(
                 HabitzCard(containerColor = MaterialTheme.colorScheme.errorContainer) { Text(result.reason) }
             }
 
-            if (state.history.isNotEmpty()) {
-                Text("Release history", style = MaterialTheme.typography.titleMedium)
-                state.history.forEach { ReleaseHistoryItem(it, installed = it.versionCode == state.installedVersionCode) }
-            }
-
             HabitzCard {
                 Text("How updates are verified", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -298,28 +293,6 @@ fun AboutUpdatesScreen(
     }
 
     InstallResultDialog(state.install, onDismiss = viewModel::clearInstallMessage)
-}
-
-@Composable
-private fun ReleaseHistoryItem(release: ReleaseInfo, installed: Boolean) {
-    var expanded by remember { mutableStateOf(false) }
-    HabitzCard {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("v${release.versionName}${if (installed) " · installed" else ""}", style = MaterialTheme.typography.titleSmall)
-                Text(release.releaseDate, style = MaterialTheme.typography.labelSmall)
-            }
-            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = if (expanded) "Collapse" else "Expand")
-        }
-        if (expanded) {
-            HorizontalDivider(Modifier.padding(vertical = 6.dp))
-            ReleaseNotesContent(release)
-        }
-    }
 }
 
 @Composable

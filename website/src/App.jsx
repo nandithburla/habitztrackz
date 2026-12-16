@@ -67,8 +67,8 @@ export default function App() {
               </button>
             ))}
             {latest && (
-              <a className="nav-btn nav-download" href={latest.apk_url} rel="noopener">
-                Download APK v{latest.version_name}
+              <a className="nav-btn nav-download" href={LATEST_APK} rel="noopener">
+                Download APK
               </a>
             )}
           </nav>
@@ -94,7 +94,7 @@ export default function App() {
           </div>
           <div className="footer-links">
             {latest && (
-              <a className="nav-btn" href={latest.apk_url} rel="noopener">Download APK v{latest.version_name}</a>
+              <a className="nav-btn" href={LATEST_APK} rel="noopener">Download APK</a>
             )}
             <button className="nav-btn" onClick={() => navigate('privacy')}>Privacy Policy</button>
             <button className="nav-btn" onClick={() => navigate('terms')}>Terms of Use</button>
@@ -120,8 +120,8 @@ function HomePage({ navigate, latest }) {
           </p>
           <div className="cta-row">
             {latest ? (
-              <a className="btn btn-primary" href={latest.apk_url} rel="noopener">
-                Download APK (v{latest.version_name})
+              <a className="btn btn-primary" href={LATEST_APK} rel="noopener">
+                Download APK
               </a>
             ) : (
               <button className="btn btn-primary" onClick={() => navigate('download')}>
@@ -286,6 +286,9 @@ function ScreenshotsPage() {
 
 const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL || '').trim()
 
+/** Always the newest APK: the release workflow points this redirect at each new release (see vercel.json). */
+const LATEST_APK = '/apk'
+
 /** Loads /releases.json, published by the tag-driven release workflow. */
 function useReleases() {
   const [state, setState] = useState({ status: 'loading', data: null })
@@ -350,7 +353,6 @@ function DownloadPage({ releases }) {
   const { status, data } = releases
   const latest = data?.latest
   const ready = status === 'ok' && isPublishableRelease(latest)
-  const apkName = ready ? latest.apk_url.split('/').pop() : ''
   return (
     <section className="page-section">
       <div className="pill">Direct APK Distribution</div>
@@ -362,18 +364,18 @@ function DownloadPage({ releases }) {
       </p>
       {!ready ? <NoReleaseCard status={status} /> : (
         <div className="card" style={{ maxWidth: 720 }}>
-          <h3>HabitzTrackz v{latest.version_name}</h3>
+          <h3>HabitzTrackz for Android · latest version</h3>
           <p style={{ marginBottom: 14 }}>
-            Released <strong>{latest.release_date}</strong> · Size <strong>{formatBytes(latest.apk_size_bytes)}</strong> ·
+            Updated <strong>{latest.release_date}</strong> · Size <strong>{formatBytes(latest.apk_size_bytes)}</strong> ·
             Requires <strong>{ANDROID_NAMES[latest.min_sdk] || `API ${latest.min_sdk}`} (API {latest.min_sdk}) or newer</strong>
           </p>
           <div className="cta-row" style={{ marginBottom: 18 }}>
-            <a className="btn btn-primary" href={latest.apk_url} rel="noopener">
-              Download {apkName}
+            <a className="btn btn-primary" href={LATEST_APK} rel="noopener">
+              Download APK
             </a>
           </div>
           <p style={{ marginBottom: 6 }}>
-            Share with friends: <strong>{window.location.origin}/apk</strong> always downloads the latest version.
+            Share with friends: <strong>{window.location.origin}/apk</strong> always downloads the newest version.
           </p>
           <h3 style={{ marginTop: 16 }}>Install on your phone</h3>
           <ol style={{ marginLeft: 20, color: '#94a8a2', display: 'grid', gap: 6, marginBottom: 16 }}>
@@ -386,8 +388,8 @@ function DownloadPage({ releases }) {
           </ol>
           <p>
             Download not starting? Get it from the{' '}
-            <a href={latest.apk_url.replace(/\/download\/(v[^/]+)\/.*$/, '/tag/$1')} rel="noopener">GitHub release page</a>{' '}
-            (tap <em>{apkName}</em> under Assets).
+            <a href={`https://github.com/${data.repository}/releases/latest`} rel="noopener">GitHub release page</a>{' '}
+            (tap the <em>.apk</em> file under Assets).
           </p>
           <h3>Verify the download (optional)</h3>
           <p>SHA-256 checksum:</p>
@@ -395,25 +397,13 @@ function DownloadPage({ releases }) {
           <p>Signing certificate (SHA-256). This never changes between releases:</p>
           <div className="code-block" style={{ wordBreak: 'break-all' }}>{formatFingerprint(latest.signing_cert_sha256)}</div>
           <p>
-            On a computer: <code>sha256sum {apkName}</code> (Linux/macOS) or <code>Get-FileHash {apkName}</code> (Windows).
+            On a computer: <code>sha256sum</code> (Linux/macOS) or <code>Get-FileHash</code> (Windows) on the downloaded file.
             The two values must match exactly.
           </p>
           <p>
             <strong>Updates:</strong> use <em>Settings › About &amp; updates</em> in the app. Updates install over the existing
             app and keep your data.
           </p>
-          {data.releases?.length > 1 && (
-            <>
-              <h3 style={{ marginTop: 16 }}>Previous versions</h3>
-              <ul style={{ marginLeft: 20, color: '#94a8a2', display: 'grid', gap: 6 }}>
-                {data.releases.filter((r) => r.version_code !== latest.version_code && isPublishableRelease(r)).map((r) => (
-                  <li key={r.version_code}>
-                    <a href={r.apk_url} rel="noopener">v{r.version_name}</a> — {r.release_date} · SHA-256 <code>{r.sha256.slice(0, 16)}…</code>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </div>
       )}
     </section>
@@ -432,18 +422,18 @@ function ReleaseNotesPage({ releases: releaseState }) {
         <div className="card" style={{ marginBottom: 18 }} key={r.version_code}>
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <h3>v{r.version_name} — {r.release_date}</h3>
-            <span className={`badge ${i === 0 ? 'badge-done' : 'badge-partial'}`}>{i === 0 ? 'Current release' : 'Previous'}</span>
+            <span className={`badge ${i === 0 ? 'badge-done' : 'badge-partial'}`}>{i === 0 ? 'Latest' : 'Earlier update'}</span>
           </div>
           {r.mandatory && <p style={{ color: '#fbbf24' }}>Required update.</p>}
           {r.notes?.summary && <p style={{ marginTop: 8 }}>{r.notes.summary}</p>}
           <NotesList title="What's new" items={r.notes?.whats_new} />
           <NotesList title="Bug fixes" items={r.notes?.bug_fixes} />
           <NotesList title="Security improvements" items={r.notes?.security} />
-          <div className="cta-row" style={{ marginTop: 14 }}>
-            <a className={`btn ${i === 0 ? 'btn-primary' : 'btn-secondary'}`} href={r.apk_url} rel="noopener">
-              Download v{r.version_name} APK
-            </a>
-          </div>
+          {i === 0 && (
+            <div className="cta-row" style={{ marginTop: 14 }}>
+              <a className="btn btn-primary" href={LATEST_APK} rel="noopener">Download APK</a>
+            </div>
+          )}
         </div>
       ))}
 
