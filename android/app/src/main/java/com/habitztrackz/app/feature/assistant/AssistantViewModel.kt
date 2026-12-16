@@ -157,7 +157,7 @@ class AssistantViewModel @Inject constructor(
                     runCatching { executor.execute(action, habits.value) }
                         .getOrElse { ActionOutcome.Failed("Something went wrong while saving. Please try again.") }
                 }
-                val reply = if (outcome is ActionOutcome.Failed) outcome.message else quick.reply
+                val reply = replyFor(outcome, quick.reply)
                 addReply(reply, outcome, isError = false)
                 sending.value = false
             }
@@ -180,12 +180,18 @@ class AssistantViewModel @Inject constructor(
                         runCatching { executor.execute(action, habits.value) }
                             .getOrElse { ActionOutcome.Failed("Something went wrong while saving. Please try again.") }
                     }
-                    val reply = if (outcome is ActionOutcome.Failed) outcome.message else result.text
+                    val reply = replyFor(outcome, result.text)
                     addReply(reply, outcome, isError = false)
                 }
             }
             sending.value = false
         }
+    }
+
+    private fun replyFor(outcome: ActionOutcome?, text: String): String = when {
+        outcome is ActionOutcome.Failed -> outcome.message
+        outcome is ActionOutcome.Completed && outcome.resumed -> "${outcome.name} was paused, so I resumed it and marked it done."
+        else -> text
     }
 
     private fun addReply(text: String, outcome: ActionOutcome?, isError: Boolean) {

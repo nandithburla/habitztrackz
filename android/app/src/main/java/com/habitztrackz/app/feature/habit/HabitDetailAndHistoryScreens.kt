@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -202,54 +203,82 @@ fun HabitDetailScreen(
                 BigStat("${state.streak.currentStreak}", "🔥", "Streak · best ${state.streak.longestStreak}", Modifier.weight(1f))
             }
 
-            // Today
-            HabitzCard {
-                if (measurable) {
-                    val ratio = if (target <= 0.0) 0f else (curProgress / target).toFloat().coerceIn(0f, 1f)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Today", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text("${formatNumber(curProgress)} / ${formatNumber(target)} ${habit.unit}".trim(), style = MaterialTheme.typography.titleMedium, color = accent)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { ratio },
-                        color = accent,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { viewModel.incrementToday(-1.0) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Remove, contentDescription = "Decrease by 1")
-                        }
-                        FilledTonalButton(onClick = { viewModel.incrementToday(1.0) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Increase by 1")
-                        }
-                        FilledTonalButton(
-                            onClick = { if (habit.type == HabitType.DURATION) showTimerDialog = true else showManualDialog = true },
-                            modifier = Modifier.weight(1f)
+            // Today (or a clear "paused" card with Resume)
+            if (habit.isPaused) {
+                HabitzCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                if (habit.type == HabitType.DURATION) Icons.Rounded.Timer else Icons.Rounded.Edit,
-                                contentDescription = if (habit.type == HabitType.DURATION) "Timer" else "Enter amount"
+                            Icon(Icons.Rounded.Pause, contentDescription = null)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Paused", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Tracking and reminders are off. Your streak is kept.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { viewModel.logProgress(state.todayDate, target, explicitComplete = true) },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        colors = if (isDone) ButtonDefaults.buttonColors(containerColor = HabitzTheme.semantic.statusCompleted) else ButtonDefaults.buttonColors()
-                    ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { viewModel.togglePaused() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isDone) "Done today" else "Mark done")
+                        Text("Resume habit")
                     }
-                    if (!isDone) {
-                        OutlinedButton(onClick = { viewModel.markSkipped(state.todayDate) }, modifier = Modifier.height(50.dp), enabled = !isSkipped) {
-                            Text(if (isSkipped) "Skipped" else "Skip")
+                }
+            } else {
+                HabitzCard {
+                    if (measurable) {
+                        val ratio = if (target <= 0.0) 0f else (curProgress / target).toFloat().coerceIn(0f, 1f)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Today", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text("${formatNumber(curProgress)} / ${formatNumber(target)} ${habit.unit}".trim(), style = MaterialTheme.typography.titleMedium, color = accent)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { ratio },
+                            color = accent,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { viewModel.incrementToday(-1.0) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.Remove, contentDescription = "Decrease by 1")
+                            }
+                            FilledTonalButton(onClick = { viewModel.incrementToday(1.0) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Increase by 1")
+                            }
+                            FilledTonalButton(
+                                onClick = { if (habit.type == HabitType.DURATION) showTimerDialog = true else showManualDialog = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    if (habit.type == HabitType.DURATION) Icons.Rounded.Timer else Icons.Rounded.Edit,
+                                    contentDescription = if (habit.type == HabitType.DURATION) "Timer" else "Enter amount"
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { viewModel.logProgress(state.todayDate, target, explicitComplete = true) },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            colors = if (isDone) ButtonDefaults.buttonColors(containerColor = HabitzTheme.semantic.statusCompleted) else ButtonDefaults.buttonColors()
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isDone) "Done today" else "Mark done")
+                        }
+                        if (!isDone) {
+                            OutlinedButton(onClick = { viewModel.markSkipped(state.todayDate) }, modifier = Modifier.height(50.dp), enabled = !isSkipped) {
+                                Text(if (isSkipped) "Skipped" else "Skip")
+                            }
                         }
                     }
                 }

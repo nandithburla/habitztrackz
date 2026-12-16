@@ -1,0 +1,14 @@
+{
+  "summary": "Paused habits are clear now: tapping one asks you to resume it.",
+  "whats_new": [
+    "Paused habits have their own \"Paused\" group on Today with a pause icon",
+    "Tapping a paused habit asks \"Resume & mark done\", so one tap resumes it and finishes it",
+    "A paused habit's page shows a Paused card with a Resume button",
+    "Asking the assistant to finish a paused habit resumes it and tells you"
+  ],
+  "bug_fixes": [
+    "Marking a paused habit done no longer says \"Completed\" while leaving it in Pending"
+  ],
+  "security": [],
+  "mandatory": false
+}

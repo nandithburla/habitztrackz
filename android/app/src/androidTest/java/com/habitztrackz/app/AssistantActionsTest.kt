@@ -147,4 +147,28 @@ class AssistantActionsTest {
         assertTrue(executor.execute(AssistantActionDto(type = "complete_habit", habitId = 999), emptyList()) is ActionOutcome.Failed)
         assertTrue(executor.execute(create("  "), emptyList()) is ActionOutcome.Failed)
     }
+
+    @Test
+    fun completingPausedHabitResumesItAndCountsAsDone() = runBlocking {
+        val created = executor.execute(create("Reading"), emptyList()) as ActionOutcome.HabitCreated
+        val prefs = UserPreferencesRepository(context).getSnapshot()
+        val today = HabitDayClock.currentHabitDate(prefs.dayStartHour, prefs.dayStartMinute)
+        habits.setHabitPaused(created.habitId, true, today)
+        val paused = habits.getHabitById(created.habitId)!!
+        assertTrue(paused.isPaused)
+
+        val outcome = executor.execute(AssistantActionDto(type = "complete_habit", habitId = created.habitId), listOf(paused))
+
+        assertTrue(outcome is ActionOutcome.Completed && outcome.resumed)
+        val habit = habits.getHabitById(created.habitId)!!
+        assertTrue("habit is resumed", !habit.isPaused)
+        val record = habits.observeRecordsForHabit(created.habitId).first().single { it.date == today }
+        assertEquals(HabitStatus.COMPLETED, record.status)
+        val versions = habits.getScheduleVersionsForHabit(created.habitId)
+        assertEquals(
+            "Today shows it as completed, not paused",
+            HabitStatus.COMPLETED,
+            com.habitztrackz.app.domain.engine.ScheduleEngine.evaluateStatus(habit, versions, record, today, today)
+        )
+    }
 }

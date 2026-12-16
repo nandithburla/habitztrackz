@@ -92,6 +92,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.Pause
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,8 +175,10 @@ fun DashboardScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { pad ->
+        val pausedHabits = state.todayHabits.filter { it.effectiveStatus == HabitStatus.PAUSED }
         val pendingHabits = state.todayHabits.filter {
-            it.effectiveStatus != HabitStatus.COMPLETED && it.effectiveStatus != HabitStatus.SKIPPED
+            it.effectiveStatus != HabitStatus.COMPLETED && it.effectiveStatus != HabitStatus.SKIPPED &&
+                it.effectiveStatus != HabitStatus.PAUSED
         }
         val completedHabits = state.todayHabits.filter {
             it.effectiveStatus == HabitStatus.COMPLETED || it.effectiveStatus == HabitStatus.SKIPPED
@@ -311,8 +315,28 @@ fun DashboardScreen(
                             onToggleComplete = { viewModel.toggleComplete(item) },
                             onIncrement = { viewModel.incrementProgress(item, 1.0) },
                             onDecrement = { viewModel.incrementProgress(item, -1.0) },
-                            onOpenManualEntry = { manualEntryTarget = item },
-                            onOpenTimer = { timerTarget = item },
+                            onOpenManualEntry = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry)) manualEntryTarget = item },
+                            onOpenTimer = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer)) timerTarget = item },
+                            onSkip = { viewModel.skipHabitToday(item) }
+                        )
+                    }
+                }
+
+                if (pausedHabits.isNotEmpty()) {
+                    item(key = "paused_header") {
+                        SectionHeader(title = "Paused (${pausedHabits.size})")
+                    }
+                    items(pausedHabits, key = { "paused_${it.habit.id}" }) { item ->
+                        HabitDashboardCard(
+                            item = item,
+                            compact = true,
+                            showStreak = false,
+                            onOpenDetail = { onOpenHabitDetail(item.habit.id) },
+                            onToggleComplete = { viewModel.toggleComplete(item) },
+                            onIncrement = { viewModel.incrementProgress(item, 1.0) },
+                            onDecrement = { viewModel.incrementProgress(item, -1.0) },
+                            onOpenManualEntry = { viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry) },
+                            onOpenTimer = { viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer) },
                             onSkip = { viewModel.skipHabitToday(item) }
                         )
                     }
@@ -331,14 +355,41 @@ fun DashboardScreen(
                             onToggleComplete = { viewModel.toggleComplete(item) },
                             onIncrement = { viewModel.incrementProgress(item, 1.0) },
                             onDecrement = { viewModel.incrementProgress(item, -1.0) },
-                            onOpenManualEntry = { manualEntryTarget = item },
-                            onOpenTimer = { timerTarget = item },
+                            onOpenManualEntry = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry)) manualEntryTarget = item },
+                            onOpenTimer = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer)) timerTarget = item },
                             onSkip = { viewModel.skipHabitToday(item) }
                         )
                     }
                 }
             }
         }
+    }
+
+    val pausedPrompt by viewModel.pausedPrompt.collectAsStateWithLifecycle()
+    pausedPrompt?.let { prompt ->
+        val name = prompt.item.habit.name
+        val confirm = when (prompt.then) {
+            AfterResume.Complete -> "Resume & mark done"
+            AfterResume.Skip -> "Resume & skip today"
+            is AfterResume.Increment -> "Resume & update"
+            else -> "Resume"
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPausedPrompt,
+            icon = { Icon(Icons.Rounded.Pause, contentDescription = null) },
+            title = { Text("$name is paused") },
+            text = { Text("Resume it to track it again.") },
+            confirmButton = {
+                Button(onClick = {
+                    when (viewModel.resumeFromPrompt()?.then) {
+                        AfterResume.OpenManualEntry -> manualEntryTarget = prompt.item.copy(effectiveStatus = HabitStatus.PENDING)
+                        AfterResume.OpenTimer -> timerTarget = prompt.item.copy(effectiveStatus = HabitStatus.PENDING)
+                        else -> Unit
+                    }
+                }) { Text(confirm) }
+            },
+            dismissButton = { TextButton(onClick = viewModel::dismissPausedPrompt) { Text("Not now") } }
+        )
     }
 
     manualEntryTarget?.let { target ->
@@ -456,7 +507,7 @@ private fun StreakPill(count: Int) {
 }
 
 @Composable
-private fun CheckCircle(done: Boolean, name: String, onClick: () -> Unit) {
+private fun CheckCircle(done: Boolean, name: String, paused: Boolean = false, onClick: () -> Unit) {
     val green = HabitzTheme.semantic.statusCompleted
     Box(
         modifier = Modifier
@@ -468,8 +519,12 @@ private fun CheckCircle(done: Boolean, name: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            Icons.Rounded.Check,
-            contentDescription = if (done) "Mark $name not done" else "Complete $name",
+            if (paused) Icons.Rounded.Pause else Icons.Rounded.Check,
+            contentDescription = when {
+                paused -> "$name is paused. Resume it"
+                done -> "Mark $name not done"
+                else -> "Complete $name"
+            },
             tint = if (done) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.size(22.dp)
         )
@@ -493,6 +548,7 @@ private fun HabitDashboardCard(
     val accent = Color(item.habit.colorHex)
     val isDone = item.effectiveStatus == HabitStatus.COMPLETED
     val isSkipped = item.effectiveStatus == HabitStatus.SKIPPED
+    val isPaused = item.effectiveStatus == HabitStatus.PAUSED
     val curVal = item.todayRecord?.progressValue ?: 0.0
     val targetVal = item.activeSchedule.targetValueSnapshot
     val measurable = item.habit.type == HabitType.NUMERICAL || item.habit.type == HabitType.DURATION || item.habit.type == HabitType.LIMIT
@@ -523,10 +579,11 @@ private fun HabitDashboardCard(
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = if (isDone || isSkipped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                            color = if (isDone || isSkipped || isPaused) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                         )
                         val nextReminder = item.reminders.filter { it.isEnabled }.minByOrNull { it.hour * 60 + it.minute }
                         val subtitle = when {
+                            isPaused -> "Paused · tap the circle to resume"
                             isSkipped -> "Skipped today"
                             item.habit.type == HabitType.QUIT_AVOID -> if (isDone) "Avoided today" else "Avoid"
                             item.habit.type == HabitType.LIMIT -> "${formatNumber(curVal)} / ${formatNumber(targetVal)} ${item.habit.unit} max".trim()
@@ -541,7 +598,7 @@ private fun HabitDashboardCard(
                         StreakPill(item.streak.currentStreak)
                         Spacer(Modifier.width(10.dp))
                     }
-                    CheckCircle(done = isDone, name = item.habit.name, onClick = onToggleComplete)
+                    CheckCircle(done = isDone, name = item.habit.name, paused = isPaused, onClick = onToggleComplete)
                 }
 
                 if (!compact && measurable && !isSkipped) {
@@ -579,7 +636,7 @@ private fun HabitDashboardCard(
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; onOpenDetail() })
-            if (!isDone && !isSkipped) {
+            if (!isDone && !isSkipped && !isPaused) {
                 DropdownMenuItem(
                     text = { Text("Skip today") },
                     leadingIcon = { Icon(Icons.Rounded.SkipNext, contentDescription = null) },

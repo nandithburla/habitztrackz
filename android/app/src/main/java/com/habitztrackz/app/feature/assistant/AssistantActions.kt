@@ -24,7 +24,8 @@ import javax.inject.Singleton
 sealed class ActionOutcome {
     data class HabitCreated(val habitId: Long, val name: String, val reminders: List<HabitReminder>) : ActionOutcome()
     data class RemindersAdded(val habitId: Long, val name: String, val reminders: List<HabitReminder>) : ActionOutcome()
-    data class Completed(val habitId: Long, val name: String) : ActionOutcome()
+    /** [resumed]: the habit was paused, so it was resumed first (asking to finish it means you want it back). */
+    data class Completed(val habitId: Long, val name: String, val resumed: Boolean = false) : ActionOutcome()
     data class Failed(val message: String) : ActionOutcome()
 }
 
@@ -104,11 +105,12 @@ class AssistantActionExecutor @Inject constructor(
         val habit = habits.firstOrNull { it.id == action.habitId } ?: return ActionOutcome.Failed("I couldn't find that habit.")
         val prefs = preferencesRepository.getSnapshot()
         val today = HabitDayClock.currentHabitDate(prefs.dayStartHour, prefs.dayStartMinute)
+        if (habit.isPaused) habitRepository.setHabitPaused(habit.id, false, today)
         val record = habitRepository.completeHabitOn(habit.id, today)
         if (record?.status == HabitStatus.COMPLETED) reminderScheduler.onHabitCompletedToday(habit.id)
         habitRepository.evaluateChallengesAndAchievements(today)
         WidgetRefreshHelper.refreshAll(appContext)
-        return ActionOutcome.Completed(habit.id, habit.name)
+        return ActionOutcome.Completed(habit.id, habit.name, resumed = habit.isPaused)
     }
 
     private fun toReminders(specs: List<AssistantReminderDto>, snoozeMinutes: Int): List<HabitReminder> =

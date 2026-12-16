@@ -56,6 +56,18 @@ data class DashboardUiState(
         get() = if (totalScheduledCount == 0) 0f else (completedCount.toFloat() / totalScheduledCount.toFloat()).coerceIn(0f, 1f)
 }
 
+/** What the user was trying to do when we found the habit paused; done right after they resume it. */
+sealed interface AfterResume {
+    data object Nothing : AfterResume
+    data object Complete : AfterResume
+    data class Increment(val delta: Double) : AfterResume
+    data object Skip : AfterResume
+    data object OpenManualEntry : AfterResume
+    data object OpenTimer : AfterResume
+}
+
+data class PausedPrompt(val item: HabitWithTodayState, val then: AfterResume)
+
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -167,7 +179,47 @@ class DashboardViewModel @Inject constructor(
         searchQuery.value = query
     }
 
+    private val _pausedPrompt = MutableStateFlow<PausedPrompt?>(null)
+    /** Set when the user tries to track a paused habit: the screen asks them to resume it first. */
+    val pausedPrompt: StateFlow<PausedPrompt?> = _pausedPrompt
+
+    /** True (and asks to resume) when [item] is paused, so the caller must not track it. */
+    fun askToResumeIfPaused(item: HabitWithTodayState, then: AfterResume): Boolean {
+        if (item.effectiveStatus != HabitStatus.PAUSED) return false
+        _pausedPrompt.value = PausedPrompt(item, then)
+        return true
+    }
+
+    fun dismissPausedPrompt() {
+        _pausedPrompt.value = null
+    }
+
+    /** Resumes the habit from the prompt and then does what the user wanted. Returns the follow-up for the screen. */
+    fun resumeFromPrompt(): PausedPrompt? {
+        val prompt = _pausedPrompt.value ?: return null
+        _pausedPrompt.value = null
+        val item = prompt.item
+        viewModelScope.launch {
+            habitRepository.setHabitPaused(item.habit.id, false, uiState.value.todayDate)
+            val active = item.copy(effectiveStatus = HabitStatus.PENDING)
+            when (val then = prompt.then) {
+                AfterResume.Complete ->
+                    if (item.todayRecord?.status == HabitStatus.COMPLETED) resumedMessage(item) else toggleComplete(active)
+                is AfterResume.Increment -> incrementProgress(active, then.delta)
+                AfterResume.Skip -> skipHabitToday(active)
+                else -> resumedMessage(item)
+            }
+            WidgetRefreshHelper.refreshAll(appContext)
+        }
+        return prompt
+    }
+
+    private fun resumedMessage(item: HabitWithTodayState) {
+        snackbarState.value = Triple("Resumed \"${item.habit.name}\"", null, null)
+    }
+
     fun toggleComplete(item: HabitWithTodayState) {
+        if (askToResumeIfPaused(item, AfterResume.Complete)) return
         viewModelScope.launch {
             val today = uiState.value.todayDate
             val prev = item.todayRecord
@@ -192,6 +244,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun incrementProgress(item: HabitWithTodayState, delta: Double) {
+        if (askToResumeIfPaused(item, AfterResume.Increment(delta))) return
         viewModelScope.launch {
             val today = uiState.value.todayDate
             val prev = item.todayRecord
@@ -222,6 +275,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun skipHabitToday(item: HabitWithTodayState) {
+        if (askToResumeIfPaused(item, AfterResume.Skip)) return
         viewModelScope.launch {
             val today = uiState.value.todayDate
             val prev = item.todayRecord
