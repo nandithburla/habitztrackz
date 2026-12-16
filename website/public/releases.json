@@ -1,32 +1,60 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.3.2",
-    "version_code": 1003002,
+    "version_name": "1.3.3",
+    "version_code": 1003003,
     "release_date": "2026-12-16",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.3.2/HabitzTrackz-v1.3.2.apk",
-    "apk_size_bytes": 7878972,
-    "sha256": "2c31fa5c0ae0e19d88428ac9af6f791b70bf3327bea367eb6c6d39393f723227",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.3.3/HabitzTrackz-v1.3.3.apk",
+    "apk_size_bytes": 7895384,
+    "sha256": "fd792e30de7eaa6da2593a2b8203ec229d28c2a9528add547caf05ddba98c856",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "Clear messages when something can't happen, and paused habits are easy to resume.",
+      "summary": "Alarms now wake the phone and fill the screen, and you can manage many habits at once.",
       "whats_new": [
-        "Paused habits have their own \"Paused\" group on Today with a pause icon",
-        "Tapping a paused habit explains it is paused and offers \"Resume & mark done\" in one tap",
-        "A paused habit's page shows a Paused card with a Resume button",
-        "Reminders explain when they won't ring because the habit is paused",
-        "Asking the assistant to finish a paused habit resumes it and tells you",
-        "About & updates is simpler: only the latest version"
+        "Alarms turn the screen on and open full screen, also on the lock screen",
+        "One-time setup when you open the app asks for every permission alarms need, including Xiaomi's lock-screen and pop-up switches, and doesn't ask again",
+        "Optional \"Show over other apps\" makes the alarm full screen even while you use the phone",
+        "All permissions in one checklist under Settings \u203a Notifications & quiet hours",
+        "Long-press a habit for Open, Edit, History, Skip today, Pause/Resume, Select and Delete",
+        "Select several habits (or Select all) to pause, resume or delete them together"
       ],
       "bug_fixes": [
-        "Marking a paused habit done no longer says \"Completed\" while leaving it in Pending"
+        "On Xiaomi/HyperOS phones alarms showed only as a notification; the setup now opens the exact Xiaomi setting needed",
+        "The full-screen alarm warning no longer keeps coming back"
       ],
       "security": []
     }
   },
   "releases": [
+    {
+      "version_name": "1.3.3",
+      "version_code": 1003003,
+      "release_date": "2026-12-16",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.3.3/HabitzTrackz-v1.3.3.apk",
+      "apk_size_bytes": 7895384,
+      "sha256": "fd792e30de7eaa6da2593a2b8203ec229d28c2a9528add547caf05ddba98c856",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "Alarms now wake the phone and fill the screen, and you can manage many habits at once.",
+        "whats_new": [
+          "Alarms turn the screen on and open full screen, also on the lock screen",
+          "One-time setup when you open the app asks for every permission alarms need, including Xiaomi's lock-screen and pop-up switches, and doesn't ask again",
+          "Optional \"Show over other apps\" makes the alarm full screen even while you use the phone",
+          "All permissions in one checklist under Settings \u203a Notifications & quiet hours",
+          "Long-press a habit for Open, Edit, History, Skip today, Pause/Resume, Select and Delete",
+          "Select several habits (or Select all) to pause, resume or delete them together"
+        ],
+        "bug_fixes": [
+          "On Xiaomi/HyperOS phones alarms showed only as a notification; the setup now opens the exact Xiaomi setting needed",
+          "The full-screen alarm warning no longer keeps coming back"
+        ],
+        "security": []
+      }
+    },
     {
       "version_name": "1.3.2",
       "version_code": 1003002,
