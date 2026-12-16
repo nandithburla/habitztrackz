@@ -94,6 +94,18 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +116,8 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenAssistant: () -> Unit,
+    onEditHabit: (Long) -> Unit = {},
+    onOpenHistory: (Long) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +125,14 @@ fun DashboardScreen(
     var showSearch by remember { mutableStateOf(false) }
     var manualEntryTarget by remember { mutableStateOf<HabitWithTodayState?>(null) }
     var timerTarget by remember { mutableStateOf<HabitWithTodayState?>(null) }
+    // Selection mode: long-press "Select", then tap habits; the top bar turns into bulk actions.
+    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
+    val selectionMode = selectedIds.isNotEmpty()
+    var confirmDelete by remember { mutableStateOf<List<HabitWithTodayState>>(emptyList()) }
+    BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
+    fun toggleSelected(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
 
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage ?: return@LaunchedEffect
@@ -128,7 +150,35 @@ fun DashboardScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selectionMode) {
+                val chosen = state.todayHabits.filter { it.habit.id in selectedIds }
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { selectedIds = emptySet() }) { Icon(Icons.Rounded.Close, contentDescription = "Cancel selection") }
+                    },
+                    title = { Text("${selectedIds.size} selected") },
+                    actions = {
+                        IconButton(onClick = { selectedIds = state.todayHabits.map { it.habit.id }.toSet() }) {
+                            Icon(Icons.Rounded.SelectAll, contentDescription = "Select all")
+                        }
+                        if (chosen.any { !it.habit.isPaused }) {
+                            IconButton(onClick = {
+                                viewModel.setPaused(chosen.filter { !it.habit.isPaused }, paused = true)
+                                selectedIds = emptySet()
+                            }) { Icon(Icons.Rounded.Pause, contentDescription = "Pause selected") }
+                        }
+                        if (chosen.any { it.habit.isPaused }) {
+                            IconButton(onClick = {
+                                viewModel.setPaused(chosen.filter { it.habit.isPaused }, paused = false)
+                                selectedIds = emptySet()
+                            }) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Resume selected") }
+                        }
+                        IconButton(onClick = { confirmDelete = chosen }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete selected")
+                        }
+                    }
+                )
+            } else TopAppBar(
                 title = {
                     Column {
                         Text(
@@ -175,6 +225,27 @@ fun DashboardScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { pad ->
+        val habitCard: @Composable (HabitWithTodayState, Boolean, Boolean) -> Unit = { item, compact, showStreak ->
+            HabitDashboardCard(
+                item = item,
+                compact = compact,
+                showStreak = showStreak,
+                selectionMode = selectionMode,
+                selected = item.habit.id in selectedIds,
+                onOpenDetail = { if (selectionMode) toggleSelected(item.habit.id) else onOpenHabitDetail(item.habit.id) },
+                onToggleComplete = { if (selectionMode) toggleSelected(item.habit.id) else viewModel.toggleComplete(item) },
+                onIncrement = { viewModel.incrementProgress(item, 1.0) },
+                onDecrement = { viewModel.incrementProgress(item, -1.0) },
+                onOpenManualEntry = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry)) manualEntryTarget = item },
+                onOpenTimer = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer)) timerTarget = item },
+                onSkip = { viewModel.skipHabitToday(item) },
+                onEdit = { onEditHabit(item.habit.id) },
+                onHistory = { onOpenHistory(item.habit.id) },
+                onTogglePause = { viewModel.setPaused(listOf(item), paused = !item.habit.isPaused) },
+                onDelete = { confirmDelete = listOf(item) },
+                onSelect = { toggleSelected(item.habit.id) }
+            )
+        }
         val pausedHabits = state.todayHabits.filter { it.effectiveStatus == HabitStatus.PAUSED }
         val pendingHabits = state.todayHabits.filter {
             it.effectiveStatus != HabitStatus.COMPLETED && it.effectiveStatus != HabitStatus.SKIPPED &&
@@ -307,18 +378,7 @@ fun DashboardScreen(
                         SectionHeader(title = "Pending (${pendingHabits.size})")
                     }
                     items(pendingHabits, key = { "pending_${it.habit.id}" }) { item ->
-                        HabitDashboardCard(
-                            item = item,
-                            compact = false,
-                            showStreak = true,
-                            onOpenDetail = { onOpenHabitDetail(item.habit.id) },
-                            onToggleComplete = { viewModel.toggleComplete(item) },
-                            onIncrement = { viewModel.incrementProgress(item, 1.0) },
-                            onDecrement = { viewModel.incrementProgress(item, -1.0) },
-                            onOpenManualEntry = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry)) manualEntryTarget = item },
-                            onOpenTimer = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer)) timerTarget = item },
-                            onSkip = { viewModel.skipHabitToday(item) }
-                        )
+                        habitCard(item, false, true)
                     }
                 }
 
@@ -327,18 +387,7 @@ fun DashboardScreen(
                         SectionHeader(title = "Paused (${pausedHabits.size})")
                     }
                     items(pausedHabits, key = { "paused_${it.habit.id}" }) { item ->
-                        HabitDashboardCard(
-                            item = item,
-                            compact = true,
-                            showStreak = false,
-                            onOpenDetail = { onOpenHabitDetail(item.habit.id) },
-                            onToggleComplete = { viewModel.toggleComplete(item) },
-                            onIncrement = { viewModel.incrementProgress(item, 1.0) },
-                            onDecrement = { viewModel.incrementProgress(item, -1.0) },
-                            onOpenManualEntry = { viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry) },
-                            onOpenTimer = { viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer) },
-                            onSkip = { viewModel.skipHabitToday(item) }
-                        )
+                        habitCard(item, true, false)
                     }
                 }
 
@@ -347,22 +396,32 @@ fun DashboardScreen(
                         SectionHeader(title = "Completed & Skipped (${completedHabits.size})")
                     }
                     items(completedHabits, key = { "done_${it.habit.id}" }) { item ->
-                        HabitDashboardCard(
-                            item = item,
-                            compact = false,
-                            showStreak = true,
-                            onOpenDetail = { onOpenHabitDetail(item.habit.id) },
-                            onToggleComplete = { viewModel.toggleComplete(item) },
-                            onIncrement = { viewModel.incrementProgress(item, 1.0) },
-                            onDecrement = { viewModel.incrementProgress(item, -1.0) },
-                            onOpenManualEntry = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenManualEntry)) manualEntryTarget = item },
-                            onOpenTimer = { if (!viewModel.askToResumeIfPaused(item, AfterResume.OpenTimer)) timerTarget = item },
-                            onSkip = { viewModel.skipHabitToday(item) }
-                        )
+                        habitCard(item, false, true)
                     }
                 }
             }
         }
+    }
+
+    if (confirmDelete.isNotEmpty()) {
+        val list = confirmDelete
+        AlertDialog(
+            onDismissRequest = { confirmDelete = emptyList() },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            title = { Text(if (list.size == 1) "Delete \"${list[0].habit.name}\"?" else "Delete ${list.size} habits?") },
+            text = { Text("Their history and reminders are deleted from this phone. This can't be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.delete(list)
+                        confirmDelete = emptyList()
+                        selectedIds = emptySet()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = emptyList() }) { Text("Cancel") } }
+        )
     }
 
     val pausedPrompt by viewModel.pausedPrompt.collectAsStateWithLifecycle()
@@ -543,7 +602,14 @@ private fun HabitDashboardCard(
     onDecrement: () -> Unit,
     onOpenManualEntry: () -> Unit,
     onOpenTimer: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onEdit: () -> Unit = {},
+    onHistory: () -> Unit = {},
+    onTogglePause: () -> Unit = {},
+    onDelete: () -> Unit = {},
+    onSelect: () -> Unit = {}
 ) {
     val accent = Color(item.habit.colorHex)
     val isDone = item.effectiveStatus == HabitStatus.COMPLETED
@@ -558,11 +624,12 @@ private fun HabitDashboardCard(
     Box {
         Surface(
             shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .combinedClickable(onClick = onOpenDetail, onLongClick = { menuOpen = true })
+                .combinedClickable(onClick = onOpenDetail, onLongClick = { if (selectionMode) onSelect() else menuOpen = true })
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -598,10 +665,14 @@ private fun HabitDashboardCard(
                         StreakPill(item.streak.currentStreak)
                         Spacer(Modifier.width(10.dp))
                     }
-                    CheckCircle(done = isDone, name = item.habit.name, paused = isPaused, onClick = onToggleComplete)
+                    if (selectionMode) {
+                        Checkbox(checked = selected, onCheckedChange = { onSelect() })
+                    } else {
+                        CheckCircle(done = isDone, name = item.habit.name, paused = isPaused, onClick = onToggleComplete)
+                    }
                 }
 
-                if (!compact && measurable && !isSkipped) {
+                if (!compact && !selectionMode && measurable && !isSkipped) {
                     Spacer(Modifier.height(12.dp))
                     val ratio = if (targetVal <= 0.0) 0f else (curVal / targetVal).toFloat().coerceIn(0f, 1f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -635,14 +706,25 @@ private fun HabitDashboardCard(
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; onOpenDetail() })
+            fun pick(action: () -> Unit) { menuOpen = false; action() }
+            DropdownMenuItem(text = { Text("Open") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) }, onClick = { pick(onOpenDetail) })
+            DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { pick(onEdit) })
+            DropdownMenuItem(text = { Text("History") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { pick(onHistory) })
             if (!isDone && !isSkipped && !isPaused) {
-                DropdownMenuItem(
-                    text = { Text("Skip today") },
-                    leadingIcon = { Icon(Icons.Rounded.SkipNext, contentDescription = null) },
-                    onClick = { menuOpen = false; onSkip() }
-                )
+                DropdownMenuItem(text = { Text("Skip today") }, leadingIcon = { Icon(Icons.Rounded.SkipNext, null) }, onClick = { pick(onSkip) })
             }
+            DropdownMenuItem(
+                text = { Text(if (item.habit.isPaused) "Resume" else "Pause") },
+                leadingIcon = { Icon(if (item.habit.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null) },
+                onClick = { pick(onTogglePause) }
+            )
+            DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) }, onClick = { pick(onSelect) })
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { pick(onDelete) }
+            )
         }
     }
 }

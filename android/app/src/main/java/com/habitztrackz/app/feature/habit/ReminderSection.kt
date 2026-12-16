@@ -108,6 +108,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.FilledTonalButton
+import com.habitztrackz.app.alarm.AlarmPermissions
 
 private const val NEW_REMINDER = -1
 
@@ -115,17 +117,9 @@ private fun notificationsEnabled(context: Context): Boolean =
     NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 /** Android 14+: full-screen alarms can be turned off per app. */
-private fun fullScreenAlarmsAllowed(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-        context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-
-private fun exactAlarmsAllowed(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-
 /**
  * Reminders are a main part of a habit, so they live in their own card on the habit editor
- * (not inside Advanced Settings). It also shows when notifications or exact alarms are blocked,
+ * (not inside Advanced Settings). It also shows when notifications are blocked,
  * with a one-tap fix, because otherwise a reminder would silently not ring or ring late.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -146,8 +140,6 @@ fun RemindersCard(
     var editing by remember { mutableStateOf<Int?>(null) }
     var newAsAlarm by remember { mutableStateOf(false) }
     var notificationsOn by remember { mutableStateOf(notificationsEnabled(context)) }
-    var exactOn by remember { mutableStateOf(exactAlarmsAllowed(context)) }
-    var fullScreenOn by remember { mutableStateOf(fullScreenAlarmsAllowed(context)) }
     var askedForNotifications by remember { mutableStateOf(false) }
 
     // Re-check after the user comes back from a system settings screen.
@@ -156,8 +148,6 @@ fun RemindersCard(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsOn = notificationsEnabled(context)
-                exactOn = exactAlarmsAllowed(context)
-                fullScreenOn = fullScreenAlarmsAllowed(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -184,17 +174,6 @@ fun RemindersCard(
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             openNotificationSettings()
-        }
-    }
-
-    fun openExactAlarmSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
         }
     }
 
@@ -225,30 +204,6 @@ fun RemindersCard(
                 text = "Notifications are off for HabitzTrackz, so these reminders can't appear.",
                 action = "Turn on",
                 onAction = ::askForNotifications
-            )
-        }
-        if (reminders.isNotEmpty() && notificationsOn && !exactOn) {
-            Spacer(Modifier.height(10.dp))
-            WarningRow(
-                text = "Exact alarms aren't allowed, so reminders may arrive a few minutes late.",
-                action = "Allow",
-                onAction = ::openExactAlarmSettings
-            )
-        }
-
-        if (reminders.any { it.isAlarmStyle } && notificationsOn && !fullScreenOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            Spacer(Modifier.height(10.dp))
-            WarningRow(
-                text = "Full-screen alarms are off, so alarms show as a notification instead of the alarm screen.",
-                action = "Allow",
-                onAction = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
             )
         }
 

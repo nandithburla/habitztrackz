@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -59,9 +60,11 @@ class AlarmRingingService : Service() {
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var ringJob: Job? = null
+    private var screenWake: PowerManager.WakeLock? = null
 
     companion object {
         private const val TAG = "AlarmRinging"
+        private const val SCREEN_ON_MS = 30_000L
         const val NOTIFICATION_ID = 77_001
         private const val ACTION_RING = "com.habitztrackz.app.alarm.RING"
         private const val ACTION_PREVIEW = "com.habitztrackz.app.alarm.PREVIEW"
@@ -179,6 +182,8 @@ class AlarmRingingService : Service() {
             isPreview = false
         )
         goForeground(alarm)
+        wakeScreen()
+        showAlarmScreen()
         startRinging(alarm, reminder.soundUri, reminder.vibrate, RING_TIMEOUT_MS, reminder.fadeInSeconds, reminder.alarmVolume)
     }
 
@@ -288,7 +293,40 @@ class AlarmRingingService : Service() {
         vibrator = null
     }
 
+    /** Turns the screen on like a clock alarm does, so the alarm is seen even if Android only shows a notification. */
+    @Suppress("DEPRECATION")
+    private fun wakeScreen() {
+        runCatching {
+            val pm = getSystemService(PowerManager::class.java) ?: return
+            screenWake?.takeIf { it.isHeld }?.release()
+            screenWake = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                "HabitzTrackz:alarm-screen"
+            ).apply { acquire(SCREEN_ON_MS) }
+        }.onFailure { Log.w(TAG, "could not wake the screen", it) }
+    }
+
+    /**
+     * Opens the full-screen alarm directly. Android allows this when "Display over other apps" (or, on Xiaomi,
+     * "Open new windows while running in the background") is on; otherwise it is ignored and the full-screen
+     * notification takes over.
+     */
+    private fun showAlarmScreen() {
+        runCatching {
+            startActivity(
+                Intent(this, AlarmActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            )
+        }.onFailure { Log.w(TAG, "alarm screen could not be opened directly", it) }
+    }
+
+    private fun releaseScreen() {
+        runCatching { screenWake?.takeIf { it.isHeld }?.release() }
+        screenWake = null
+    }
+
     private fun stopEverything() {
+        releaseScreen()
         ringJob?.cancel()
         ringJob = null
         stopSound()
@@ -298,6 +336,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        releaseScreen()
         stopSound()
         _current.value = null
         scope.cancel()

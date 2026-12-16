@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.habitztrackz.app.alarm.PermissionSetup
+import com.habitztrackz.app.alarm.PermissionSetupDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -94,6 +97,20 @@ fun HabitzRootScaffold(
         Routes.CHALLENGES_CODE
     )
 
+    // Ask for every reminder/alarm permission once, the first time the app opens after onboarding.
+    val setupContext = androidx.compose.ui.platform.LocalContext.current
+    var showPermissionSetup by androidx.compose.runtime.remember(onboardingCompleted) {
+        androidx.compose.runtime.mutableStateOf(
+            onboardingCompleted && !PermissionSetup.wasAsked(setupContext) && PermissionSetup.anythingMissing(setupContext)
+        )
+    }
+    if (showPermissionSetup) {
+        PermissionSetupDialog(onFinish = {
+            PermissionSetup.markAsked(setupContext)
+            showPermissionSetup = false
+        })
+    }
+
     LaunchedEffect(initialDeepLink, onboardingCompleted) {
         if (!onboardingCompleted || initialDeepLink.isNullOrBlank()) return@LaunchedEffect
         val uri = runCatching { Uri.parse(initialDeepLink) }.getOrNull()
@@ -157,7 +174,9 @@ fun HabitzRootScaffold(
                     onOpenAchievements = { navController.navigate(Routes.ACHIEVEMENTS) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) },
-                    onOpenAssistant = { navController.navigate(Routes.ASSISTANT) }
+                    onOpenAssistant = { navController.navigate(Routes.ASSISTANT) },
+                    onEditHabit = { id -> navController.navigate("edit_habit/$id") },
+                    onOpenHistory = { id -> navController.navigate("habit_history/$id") }
                 )
             }
             composable(Routes.ASSISTANT) {

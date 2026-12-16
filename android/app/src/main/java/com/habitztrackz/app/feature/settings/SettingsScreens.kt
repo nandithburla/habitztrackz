@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import com.habitztrackz.app.alarm.PermissionChecklist
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -629,33 +630,13 @@ fun NotificationSettingsScreen(
             modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            HabitzCard {
-                Text("Android Permission Status", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Notifications: ${if (viewModel.hasNotificationPermission()) "Allowed" else "Action needed"}")
-                    if (!viewModel.hasNotificationPermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        OutlinedButton(onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Grant") }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Exact Alarms: ${if (viewModel.canScheduleExactAlarms()) "Allowed" else "Inexact fallback"}")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !viewModel.canScheduleExactAlarms()) {
-                        OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
-                            }
-                        }) { Text("Allow") }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Battery savers on some phones can delay reminders. For the most reliable timing, allow exact alarms and turn off battery optimization for HabitzTrackz.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text("Permissions", style = MaterialTheme.typography.titleMedium)
+            PermissionChecklist()
+            Text(
+                "Battery savers on some phones can delay reminders. For the most reliable timing, turn off battery optimization for HabitzTrackz.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             HabitzCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

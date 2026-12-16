@@ -1,0 +1,17 @@
+{
+  "summary": "Alarms now wake the phone and fill the screen, and you can manage many habits at once.",
+  "whats_new": [
+    "Alarms turn the screen on and open full screen, also on the lock screen",
+    "One-time setup when you open the app asks for every permission alarms need, including Xiaomi's lock-screen and pop-up switches, and doesn't ask again",
+    "Optional \"Show over other apps\" makes the alarm full screen even while you use the phone",
+    "All permissions in one checklist under Settings › Notifications & quiet hours",
+    "Long-press a habit for Open, Edit, History, Skip today, Pause/Resume, Select and Delete",
+    "Select several habits (or Select all) to pause, resume or delete them together"
+  ],
+  "bug_fixes": [
+    "On Xiaomi/HyperOS phones alarms showed only as a notification; the setup now opens the exact Xiaomi setting needed",
+    "The full-screen alarm warning no longer keeps coming back"
+  ],
+  "security": [],
+  "mandatory": false
+}

@@ -285,6 +285,32 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    /** Pauses or resumes several habits at once (from selection mode or the long-press menu). */
+    fun setPaused(items: List<HabitWithTodayState>, paused: Boolean) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val today = uiState.value.todayDate
+            items.forEach { habitRepository.setHabitPaused(it.habit.id, paused, today) }
+            val what = if (items.size == 1) "\"${items[0].habit.name}\"" else "${items.size} habits"
+            snackbarState.value = Triple("${if (paused) "Paused" else "Resumed"} $what", null, null)
+            WidgetRefreshHelper.refreshAll(appContext)
+        }
+    }
+
+    /** Deletes habits with their history and cancels their reminders. */
+    fun delete(items: List<HabitWithTodayState>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            items.forEach { item ->
+                item.reminders.forEach { reminderScheduler.cancelReminder(item.habit.id, it.id) }
+                habitRepository.deleteHabit(item.habit)
+            }
+            val what = if (items.size == 1) "\"${items[0].habit.name}\"" else "${items.size} habits"
+            snackbarState.value = Triple("Deleted $what", null, null)
+            WidgetRefreshHelper.refreshAll(appContext)
+        }
+    }
+
     fun undoLastAction() {
         val (_, habitId, prev) = snackbarState.value
         if (habitId == null) return
