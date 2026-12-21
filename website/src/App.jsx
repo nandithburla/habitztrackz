@@ -112,11 +112,12 @@ function HomePage({ navigate, latest }) {
     <>
       <section className="hero">
         <div>
-          <div className="pill">Android 9.0+ · Offline-First · Zero Accounts</div>
+          <div className="pill">Android 9.0+ · 3 apps in one · Offline-First · Zero Accounts</div>
           <h1>Momentum, crafted calmly on your device.</h1>
           <p className="lead">
-            HabitzTrackz is a native Kotlin &amp; Jetpack Compose Android habit tracker built for privacy and precision.
-            No mandatory registration, no cloud lock-in, no clutter—just fast, reliable daily progress.
+            HabitzTrackz is three apps in one: a habit tracker, a calorie surplus calculator and a workout tracker.
+            Switch between them from the top of the screen. No mandatory registration, no cloud lock-in, no clutter—just
+            fast, reliable daily progress.
           </p>
           <div className="cta-row">
             {latest ? (
@@ -163,6 +164,27 @@ function HomePage({ navigate, latest }) {
             <span className="badge badge-amber">Active</span>
           </div>
         </div>
+      </section>
+
+      <section className="page-section">
+        <h2>Three apps in one</h2>
+        <div className="grid">
+          <div className="card">
+            <h3>✅ Habit tracker</h3>
+            <p>Daily habits, schedule-aware streaks, reminders and full-screen alarms, calendar, insights and a voice assistant.</p>
+          </div>
+          <div className="card">
+            <h3>🍽️ Surplus calculator</h3>
+            <p>Your daily calories for gaining weight, from your age, height, weight and activity, with protein, carbs and fat targets. Log food and morning weight and see if you&apos;re on track.</p>
+          </div>
+          <div className="card">
+            <h3>🏋️ Workout tracker</h3>
+            <p>A ready Push / Pull / Legs / Upper / Lower split. Log sets, reps and weight, see last time&apos;s numbers, personal bests, a rest timer and workout-day reminders.</p>
+          </div>
+        </div>
+        <p className="lead" style={{ marginTop: '1rem' }}>
+          Each app sends its own notifications, labelled with its name, so you always know where a reminder comes from.
+        </p>
       </section>
 
       <section className="page-section">
@@ -218,6 +240,9 @@ function AboutPage() {
 
 function FeaturesPage() {
   const items = [
+    ['Three Apps in One', 'Habit tracker, Surplus calculator and Workout tracker. Tap the app name at the top to switch; each keeps its own tabs and notifications.'],
+    ['Surplus Calculator', 'Daily calories (Mifflin-St Jeor) for maintaining, lean bulking or bulking, protein/carbs/fat targets, food and weigh-in logging, and weekly trend advice.'],
+    ['Workout Tracker', 'Push / Pull / Legs / Upper / Lower split you can edit, set-by-set logging, last-time numbers, personal bests, rest timer and workout-day reminders.'],
     ['Voice & Chat Assistant', 'Say or type "remind me to drink water at 8 AM". The assistant asks only for the habit name and reminder time, then sets everything up. Customize colour, icon and more later.'],
     ['5 Habit Types', 'Yes/No, measurable targets, timed durations, quit habits and daily limits.'],
     ['Flexible Schedules', 'Every day, chosen weekdays, weekly targets, intervals or specific dates. Changing a target never rewrites your past history.'],
@@ -230,7 +255,7 @@ function FeaturesPage() {
   ]
   return (
     <section className="page-section">
-      <div className="pill">V1.0 Complete Feature Set</div>
+      <div className="pill">Complete Feature Set</div>
       <h1>Everything you need. Nothing you don&apos;t.</h1>
       <div className="grid">
         {items.map(([title, desc]) => (

@@ -101,7 +101,7 @@ class AppUpdateViewModel @Inject constructor(
         prompt.value = UpdatePrompt(result.release, result.mandatory)
     }
 
-    /** "Later": remembered per version, so the same optional update never nags again. */
+    /** "Later": hides this optional update for a day, then it is offered again when the app opens. */
     fun later(release: ReleaseInfo) {
         prompt.value = null
         viewModelScope.launch { manager.dismiss(release) }

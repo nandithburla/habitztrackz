@@ -2,6 +2,27 @@ package com.habitztrackz.app.core.navigation
 
 import android.net.Uri
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocalDining
+import androidx.compose.material.icons.rounded.ViewWeek
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
+import com.habitztrackz.app.core.apps.AppSpace
+import com.habitztrackz.app.core.apps.AppSwitcherBar
+import com.habitztrackz.app.core.apps.ToolSettings
+import com.habitztrackz.app.feature.surplus.SurplusPlanScreen
+import com.habitztrackz.app.feature.surplus.SurplusProgressScreen
+import com.habitztrackz.app.feature.surplus.SurplusTodayScreen
+import com.habitztrackz.app.feature.workout.WorkoutHistoryScreen
+import com.habitztrackz.app.feature.workout.WorkoutSessionScreen
+import com.habitztrackz.app.feature.workout.WorkoutSplitScreen
+import com.habitztrackz.app.feature.workout.WorkoutTodayScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Book
@@ -64,6 +85,14 @@ object Routes {
     const val SETTINGS_BACKUP = "settings/backup"
     const val SETTINGS_UPDATES = "settings/updates"
     const val SETTINGS_LEGAL = "settings/legal/{docType}"
+
+    const val SURPLUS_TODAY = "surplus/today"
+    const val SURPLUS_PLAN = "surplus/plan"
+    const val SURPLUS_PROGRESS = "surplus/progress"
+    const val WORKOUT_TODAY = "workout/today"
+    const val WORKOUT_SPLIT = "workout/split"
+    const val WORKOUT_HISTORY = "workout/history"
+    const val WORKOUT_SESSION = "workout/session/{sessionId}"
 }
 
 private data class BottomNavTab(
@@ -72,12 +101,33 @@ private data class BottomNavTab(
     val icon: ImageVector
 )
 
-private val bottomTabs = listOf(
-    BottomNavTab(Routes.DASHBOARD, "Today", Icons.Rounded.CheckCircle),
-    BottomNavTab(Routes.CALENDAR, "Calendar", Icons.Rounded.CalendarMonth),
-    BottomNavTab(Routes.ANALYTICS, "Insights", Icons.Rounded.AutoGraph),
-    BottomNavTab(Routes.CHALLENGES, "Compete", Icons.Rounded.Groups)
+/** Each app has its own bottom tabs; the first tab is where the app opens. */
+private val appTabs: Map<AppSpace, List<BottomNavTab>> = mapOf(
+    AppSpace.HABITS to listOf(
+        BottomNavTab(Routes.DASHBOARD, "Today", Icons.Rounded.CheckCircle),
+        BottomNavTab(Routes.CALENDAR, "Calendar", Icons.Rounded.CalendarMonth),
+        BottomNavTab(Routes.ANALYTICS, "Insights", Icons.Rounded.AutoGraph),
+        BottomNavTab(Routes.CHALLENGES, "Compete", Icons.Rounded.Groups)
+    ),
+    AppSpace.SURPLUS to listOf(
+        BottomNavTab(Routes.SURPLUS_TODAY, "Today", Icons.Rounded.LocalDining),
+        BottomNavTab(Routes.SURPLUS_PLAN, "Plan", Icons.Rounded.Calculate),
+        BottomNavTab(Routes.SURPLUS_PROGRESS, "Progress", Icons.AutoMirrored.Rounded.ShowChart)
+    ),
+    AppSpace.WORKOUT to listOf(
+        BottomNavTab(Routes.WORKOUT_TODAY, "Today", Icons.Rounded.FitnessCenter),
+        BottomNavTab(Routes.WORKOUT_SPLIT, "Split", Icons.Rounded.ViewWeek),
+        BottomNavTab(Routes.WORKOUT_HISTORY, "History", Icons.Rounded.History)
+    )
 )
+
+/** Which app a screen belongs to; shared screens such as Settings count as the habit tracker's. */
+private fun appOf(route: String?): AppSpace = when {
+    route == null -> AppSpace.HABITS
+    route.startsWith("surplus/") -> AppSpace.SURPLUS
+    route.startsWith("workout/") -> AppSpace.WORKOUT
+    else -> AppSpace.HABITS
+}
 
 @Composable
 fun HabitzRootScaffold(
@@ -89,14 +139,6 @@ fun HabitzRootScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val showBottomBar = currentRoute in setOf(
-        Routes.DASHBOARD,
-        Routes.CALENDAR,
-        Routes.ANALYTICS,
-        Routes.CHALLENGES,
-        Routes.CHALLENGES_CODE
-    )
-
     // Ask for every reminder/alarm permission once, the first time the app opens after onboarding.
     val setupContext = androidx.compose.ui.platform.LocalContext.current
     var showPermissionSetup by androidx.compose.runtime.remember(onboardingCompleted) {
@@ -104,6 +146,32 @@ fun HabitzRootScaffold(
             onboardingCompleted && !PermissionSetup.wasAsked(setupContext) && PermissionSetup.anythingMissing(setupContext)
         )
     }
+    val toolSettings = remember { ToolSettings(setupContext.applicationContext) }
+    // Decided once per launch: reopen the app used last. (A changing start screen would reset the navigation.)
+    val startRoute = remember(onboardingCompleted) {
+        if (onboardingCompleted) appTabs.getValue(toolSettings.lastApp).first().route else Routes.ONBOARDING
+    }
+    val currentApp = appOf(currentRoute)
+    val tabs = appTabs.getValue(currentApp)
+    val showBottomBar = currentRoute in appTabs.values.flatten().map { it.route } + Routes.CHALLENGES_CODE
+    // Remember the last tab used in each app, so switching back returns there.
+    val lastTab = remember { mutableMapOf<AppSpace, String>() }
+    LaunchedEffect(currentRoute) {
+        if (showBottomBar && currentRoute != null) {
+            lastTab[currentApp] = if (currentRoute == Routes.CHALLENGES_CODE) Routes.CHALLENGES else currentRoute
+            toolSettings.lastApp = currentApp
+        }
+    }
+    fun switchTo(app: AppSpace) {
+        val target = lastTab[app] ?: appTabs.getValue(app).first().route
+        navController.navigate(target) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+
     if (showPermissionSetup) {
         PermissionSetupDialog(onFinish = {
             PermissionSetup.markAsked(setupContext)
@@ -116,6 +184,10 @@ fun HabitzRootScaffold(
         val uri = runCatching { Uri.parse(initialDeepLink) }.getOrNull()
         if (uri != null && uri.scheme == "habitztrackz") {
             when (uri.host) {
+                // Notifications of each app open that app.
+                "app" -> AppSpace.fromId(uri.pathSegments.firstOrNull())?.let { app ->
+                    if (app != appOf(navController.currentDestination?.route)) switchTo(app)
+                }
                 "habit" -> {
                     val id = uri.pathSegments.firstOrNull()?.toLongOrNull()
                     if (id != null) navController.navigate("habit_detail/$id")
@@ -130,10 +202,13 @@ fun HabitzRootScaffold(
     }
 
     Scaffold(
+        topBar = {
+            if (showBottomBar) AppSwitcherBar(current = currentApp, onSwitch = ::switchTo)
+        },
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar {
-                    bottomTabs.forEach { tab ->
+                    tabs.forEach { tab ->
                         val selected = currentRoute?.startsWith(tab.route) == true
                         NavigationBarItem(
                             selected = selected,
@@ -154,8 +229,11 @@ fun HabitzRootScaffold(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = if (onboardingCompleted) Routes.DASHBOARD else Routes.ONBOARDING,
-            modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
+            startDestination = startRoute,
+            // With the app switcher on top, the screens below must not add the status bar height again.
+            modifier = Modifier
+                .padding(top = if (showBottomBar) innerPadding.calculateTopPadding() else 0.dp, bottom = innerPadding.calculateBottomPadding())
+                .then(if (showBottomBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
         ) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(
@@ -249,6 +327,41 @@ fun HabitzRootScaffold(
                 AchievementsScreen(onBack = { navController.popBackStack() })
             }
 
+            composable(Routes.SURPLUS_TODAY) {
+                SurplusTodayScreen(
+                    onOpenPlan = { switchTab(navController, Routes.SURPLUS_PLAN) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                )
+            }
+            composable(Routes.SURPLUS_PLAN) {
+                SurplusPlanScreen(onOpenSettings = { navController.navigate(Routes.SETTINGS) })
+            }
+            composable(Routes.SURPLUS_PROGRESS) {
+                SurplusProgressScreen(onOpenSettings = { navController.navigate(Routes.SETTINGS) })
+            }
+            composable(Routes.WORKOUT_TODAY) {
+                WorkoutTodayScreen(
+                    onOpenSession = { id -> navController.navigate("workout/session/$id") },
+                    onOpenSplit = { switchTab(navController, Routes.WORKOUT_SPLIT) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                )
+            }
+            composable(Routes.WORKOUT_SPLIT) {
+                WorkoutSplitScreen(onOpenSettings = { navController.navigate(Routes.SETTINGS) })
+            }
+            composable(Routes.WORKOUT_HISTORY) {
+                WorkoutHistoryScreen(
+                    onOpenSession = { id -> navController.navigate("workout/session/$id") },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                )
+            }
+            composable(
+                route = Routes.WORKOUT_SESSION,
+                arguments = listOf(navArgument("sessionId") { type = NavType.LongType })
+            ) {
+                WorkoutSessionScreen(onBack = { navController.popBackStack() })
+            }
+
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
@@ -289,5 +402,14 @@ fun HabitzRootScaffold(
                 )
             }
         }
+    }
+}
+
+/** Moves to another bottom tab of the same app, the way tapping the tab does. */
+private fun switchTab(navController: androidx.navigation.NavHostController, route: String) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

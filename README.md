@@ -2,8 +2,8 @@
 
 # HabitzTrackz
 
-**A calm, offline-first habit tracker for Android.**
-Build habits, keep streaks and wake up to real alarms, with no account and no cloud.
+**Three apps in one, offline-first, for Android.**
+A habit tracker, a calorie surplus calculator and a workout tracker, with no account and no cloud.
 
 [![Latest release](https://img.shields.io/github/v/release/nandithburla/habitztrackz?label=download&color=16a34a)](https://habitztrackz.vercel.app/apk)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/nandithburla/habitztrackz/android-ci.yml?branch=main&label=android%20ci)](https://github.com/nandithburla/habitztrackz/actions/workflows/android-ci.yml)
@@ -22,11 +22,21 @@ Build habits, keep streaks and wake up to real alarms, with no account and no cl
 - **Simple on the surface.** One tap marks a habit done. Everything else is a tap or a long-press away.
 - **Works offline.** Every core feature works with no internet connection.
 
-## Features
+## Three apps in one
+
+Tap the app name at the top of the screen to switch. Each app has its own tabs, and its notifications carry its name.
+
+| App | What it does |
+|---|---|
+| ✅ **Habit tracker** | Habits, streaks, reminders, full-screen alarms, calendar, insights and the assistant (details below). |
+| 🍽️ **Surplus calculator** | Daily calories for maintaining, lean bulking or bulking (Mifflin-St Jeor), protein / carbs / fat targets, food and morning weigh-in logging, and a weekly trend with advice. |
+| 🏋️ **Workout tracker** | A Push / Pull / Legs / Upper / Lower split you can edit, set-by-set logging with last time's numbers, personal bests, a rest timer and workout-day reminders. |
+
+## Habit tracker features
 
 | | |
 |---|---|
-| **Today** | This week at a glance with a coloured dot for each day, a progress ring, and one clean row per habit with a check circle. Long-press a habit to skip it. |
+| **Today** | This week at a glance with a coloured dot for each day, a progress ring, and one clean row per habit with a check circle. Long-press a habit for Edit, History, Pause, Delete or Select (to pause or delete several at once). |
 | **Five habit types** | Yes / No, Numerical (glasses, pages), Duration (with a timer), Limit (stay under) and Quit / Avoid. |
 | **Habit report** | Days since starting, days completed, current and best streak, a month calendar, and completion by weekday. |
 | **Real alarms** | A full-screen alarm, even on the lock screen. Each alarm has its own name, sound (built-in, ringtone or your own file), volume, gentle wake-up, snooze and wallpaper. |

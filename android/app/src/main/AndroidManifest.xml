@@ -90,6 +90,11 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <!-- Reminder Alarm Receivers -->
+        <!-- Workout-day, weigh-in and rest-timer notifications of the Workout tracker and Surplus calculator. -->
+        <receiver
+            android:name=".core.apps.ToolReminderReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".alarm.ReminderBroadcastReceiver"
             android:exported="false" />

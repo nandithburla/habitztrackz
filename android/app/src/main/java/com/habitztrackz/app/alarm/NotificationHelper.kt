@@ -17,6 +17,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.habitztrackz.app.MainActivity
 import com.habitztrackz.app.R
+import com.habitztrackz.app.core.apps.AppNotifications
+import com.habitztrackz.app.core.apps.AppSpace
 import com.habitztrackz.app.domain.model.Achievement
 import com.habitztrackz.app.domain.model.Habit
 import com.habitztrackz.app.domain.model.HabitReminder
@@ -87,6 +89,10 @@ class NotificationHelper @Inject constructor(
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
+        // Group these under "Habit tracker" in Android's notification settings, apart from the other two apps.
+        val habitsGroup = AppNotifications.groupId(AppSpace.HABITS)
+        manager.createNotificationChannelGroup(android.app.NotificationChannelGroup(habitsGroup, AppSpace.HABITS.title))
+        listOf(reminderChannel, alarmChannel, achievementsChannel, ringingChannel).forEach { it.group = habitsGroup }
         manager.createNotificationChannels(listOf(reminderChannel, alarmChannel, achievementsChannel, ringingChannel))
     }
 
@@ -111,6 +117,8 @@ class NotificationHelper @Inject constructor(
         val title = alarm?.title ?: context.getString(R.string.app_name)
         val builder = NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
+            .setSubText(AppSpace.HABITS.title)
+            .setColor(AppSpace.HABITS.accentArgb.toInt())
             .setContentTitle(title)
             .setContentText(if (alarm?.isPreview == true) "Test alarm" else "Alarm")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -127,6 +135,9 @@ class NotificationHelper @Inject constructor(
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
                     .setSmallIcon(R.drawable.ic_notification)
+                    .setSubText(AppSpace.HABITS.title)
+            .setSubText(AppSpace.HABITS.title)
+            .setColor(AppSpace.HABITS.accentArgb.toInt())
                     .setContentTitle(context.getString(R.string.app_name))
                     .setContentText("Alarm")
                     .build()
@@ -162,6 +173,8 @@ class NotificationHelper @Inject constructor(
 
         val publicVersion = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
+            .setSubText(AppSpace.HABITS.title)
+            .setColor(AppSpace.HABITS.accentArgb.toInt())
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_private_placeholder))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -207,6 +220,8 @@ class NotificationHelper @Inject constructor(
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
+            .setSubText(AppSpace.HABITS.title)
+            .setColor(AppSpace.HABITS.accentArgb.toInt())
             .setContentTitle(habit.name)
             .setContentText(subtitle)
             .setContentIntent(contentPending)
@@ -260,6 +275,8 @@ class NotificationHelper @Inject constructor(
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ACHIEVEMENTS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setSubText(AppSpace.HABITS.title)
+            .setColor(AppSpace.HABITS.accentArgb.toInt())
             .setContentTitle("Achievement Unlocked: ${achievement.title}")
             .setContentText(achievement.description)
             .setContentIntent(contentPending)

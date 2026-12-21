@@ -23,6 +23,8 @@ data class UpdateState(
     val lastCheckedAtEpochMs: Long = 0L,
     val lastCheckOutcome: String = "",
     val dismissedVersionCode: Int = 0,
+    /** When "Later" was tapped; the update is offered again a day after that. */
+    val dismissedAtEpochMs: Long = 0L,
     val pendingInstallVersionCode: Int = 0,
     val cachedManifestJson: String? = null
 )
@@ -36,6 +38,7 @@ class UpdateStateStore @Inject constructor(
         val LAST_CHECKED = longPreferencesKey("last_checked_at")
         val LAST_OUTCOME = stringPreferencesKey("last_check_outcome")
         val DISMISSED = intPreferencesKey("dismissed_version_code")
+        val DISMISSED_AT = longPreferencesKey("dismissed_at")
         val PENDING = intPreferencesKey("pending_install_version_code")
         val MANIFEST = stringPreferencesKey("cached_manifest_json")
     }
@@ -45,6 +48,7 @@ class UpdateStateStore @Inject constructor(
             lastCheckedAtEpochMs = it[Keys.LAST_CHECKED] ?: 0L,
             lastCheckOutcome = it[Keys.LAST_OUTCOME] ?: "",
             dismissedVersionCode = it[Keys.DISMISSED] ?: 0,
+            dismissedAtEpochMs = it[Keys.DISMISSED_AT] ?: 0L,
             pendingInstallVersionCode = it[Keys.PENDING] ?: 0,
             cachedManifestJson = it[Keys.MANIFEST]
         )
@@ -61,7 +65,10 @@ class UpdateStateStore @Inject constructor(
     }
 
     suspend fun dismiss(versionCode: Int) {
-        context.updateStateDataStore.edit { it[Keys.DISMISSED] = versionCode }
+        context.updateStateDataStore.edit {
+            it[Keys.DISMISSED] = versionCode
+            it[Keys.DISMISSED_AT] = System.currentTimeMillis()
+        }
     }
 
     suspend fun setPendingInstall(versionCode: Int) {

@@ -153,11 +153,13 @@ class ReminderActionReceiver : BroadcastReceiver() {
 class BootCompletedReceiver : BroadcastReceiver() {
 
     @Inject lateinit var scheduler: ReminderAlarmScheduler
+    @Inject lateinit var toolScheduler: com.habitztrackz.app.core.apps.ToolReminderScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                runCatching { toolScheduler.rescheduleAll() }
                 scheduler.rescheduleAllReminders()
             } finally {
                 pendingResult.finish()

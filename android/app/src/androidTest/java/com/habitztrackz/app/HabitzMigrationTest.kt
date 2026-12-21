@@ -56,7 +56,7 @@ class HabitzMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(testDb, 4, true, *HabitzDatabase.ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(testDb, 5, true, *HabitzDatabase.ALL_MIGRATIONS)
 
         db.query("SELECT name, targetValue FROM habits WHERE id = 7").use { c ->
             c.moveToFirst(); assertEquals("Read 20 min", c.getString(0)); assertEquals(20.0, c.getDouble(1), 0.0)
@@ -78,6 +78,10 @@ class HabitzMigrationTest {
         db.query("SELECT displayName, onboardingCompleted FROM local_profile WHERE id = 1").use { c ->
             c.moveToFirst(); assertEquals("Alex", c.getString(0)); assertEquals(1, c.getInt(1))
         }
+        // v5: the Surplus calculator and Workout tracker start empty and accept data.
+        db.query("SELECT COUNT(*) FROM workout_days").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.execSQL("INSERT INTO body_weights (dateIso, weightKg, updatedAtEpochMs) VALUES ('2026-12-01', 64.5, 0)")
+        db.query("SELECT weightKg FROM body_weights").use { c -> c.moveToFirst(); assertEquals(64.5, c.getDouble(0), 0.0) }
         // Only the disposable V1 social-server cache (no usable credential) is cleared.
         db.query("SELECT COUNT(*) FROM social_challenges_cache").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
     }

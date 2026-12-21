@@ -30,6 +30,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.habitztrackz.app.data.local.tools.BodyWeightEntity
+import com.habitztrackz.app.data.local.tools.FoodLogEntity
+import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
+import com.habitztrackz.app.data.local.tools.WorkoutDayEntity
+import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
+import com.habitztrackz.app.data.local.tools.WorkoutSessionEntity
+import com.habitztrackz.app.data.local.tools.WorkoutSetEntity
 
 @Serializable
 data class BackupPayload(
@@ -44,6 +51,14 @@ data class BackupPayload(
     val journalEntries: List<JournalEntryEntity> = emptyList(),
     val achievements: List<AchievementEntity> = emptyList(),
     val personalChallenges: List<PersonalChallengeEntity> = emptyList(),
+    // Surplus calculator and Workout tracker (absent in backups from before v1.4.0, so they default to empty).
+    val surplusProfile: SurplusProfileEntity? = null,
+    val bodyWeights: List<BodyWeightEntity> = emptyList(),
+    val foodLogs: List<FoodLogEntity> = emptyList(),
+    val workoutDays: List<WorkoutDayEntity> = emptyList(),
+    val workoutExercises: List<WorkoutExerciseEntity> = emptyList(),
+    val workoutSessions: List<WorkoutSessionEntity> = emptyList(),
+    val workoutSets: List<WorkoutSetEntity> = emptyList(),
     val embeddedPhotosBase64: Map<String, String> = emptyMap()
 )
 
@@ -122,6 +137,13 @@ class BackupRepository @Inject constructor(
             journalEntries = db.journalDao().getAllEntries(),
             achievements = db.achievementDao().getAll(),
             personalChallenges = db.personalChallengeDao().getAll(),
+            surplusProfile = db.surplusDao().getProfile(),
+            bodyWeights = db.surplusDao().getAllWeights(),
+            foodLogs = db.surplusDao().getAllFood(),
+            workoutDays = db.workoutDao().getDays(),
+            workoutExercises = db.workoutDao().getAllExercises(),
+            workoutSessions = db.workoutDao().getAllSessions(),
+            workoutSets = db.workoutDao().getAllSets(),
             embeddedPhotosBase64 = photosMap
         )
     }
@@ -425,7 +447,47 @@ class BackupRepository @Inject constructor(
                 if (payload.achievements.isNotEmpty()) {
                     db.achievementDao().upsertAll(payload.achievements.map { it.copy(id = 0) })
                 }
+
+                restoreTools(payload, mode)
             }
+        }
+    }
+
+    /**
+     * Surplus calculator and Workout tracker data. REPLACE swaps it for the backup's; MERGE keeps what is on the
+     * phone and adds what is missing (a weigh-in per day, food and workouts not already here, the split only if
+     * the phone has none). Must run inside the restore transaction.
+     */
+    private suspend fun restoreTools(payload: BackupPayload, mode: RestoreMode) {
+        val surplus = db.surplusDao()
+        val workout = db.workoutDao()
+        if (mode == RestoreMode.REPLACE) {
+            surplus.deleteProfile(); surplus.deleteAllWeights(); surplus.deleteAllFood()
+            workout.deleteAllSessions(); workout.deleteAllDays()
+        }
+        payload.surplusProfile?.let { if (mode == RestoreMode.REPLACE || surplus.getProfile() == null) surplus.upsertProfile(it.copy(id = 1)) }
+
+        val localWeights = surplus.getAllWeights().associateBy { it.dateIso }
+        payload.bodyWeights.forEach { w ->
+            val existing = localWeights[w.dateIso]
+            if (existing == null || w.updatedAtEpochMs > existing.updatedAtEpochMs) surplus.upsertWeight(w)
+        }
+        val localFood = surplus.getAllFood().map { it.dateIso to it.createdAtEpochMs }.toSet()
+        payload.foodLogs.filter { (it.dateIso to it.createdAtEpochMs) !in localFood }.forEach { surplus.insertFood(it.copy(id = 0)) }
+
+        val dayIds = mutableMapOf<Long, Long>()
+        if (workout.getDays().isEmpty()) {
+            payload.workoutDays.sortedBy { it.sortOrder }.forEach { d -> dayIds[d.id] = workout.insertDay(d.copy(id = 0)) }
+            payload.workoutExercises.forEach { e ->
+                val dayId = dayIds[e.dayId] ?: return@forEach
+                workout.insertExercise(e.copy(id = 0, dayId = dayId))
+            }
+        }
+        val localSessions = workout.getAllSessions().map { it.startedAtEpochMs }.toSet()
+        val setsBySession = payload.workoutSets.groupBy { it.sessionId }
+        payload.workoutSessions.filter { it.startedAtEpochMs !in localSessions }.forEach { session ->
+            val newId = workout.insertSession(session.copy(id = 0, dayId = session.dayId?.let { dayIds[it] }))
+            setsBySession[session.id].orEmpty().forEach { workout.insertSet(it.copy(id = 0, sessionId = newId)) }
         }
     }
 

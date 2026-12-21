@@ -136,7 +136,10 @@ class ApkUpdateManager @Inject constructor(
             return@withContext UpdateCheckResult.Failed(msg)
         }
 
-        val dismissed = stateStore.snapshot().dismissedVersionCode
+        // "Later" hides an optional update for one day; after that it is offered again when the app opens.
+        val stored = stateStore.snapshot()
+        val laterStillActive = System.currentTimeMillis() - stored.dismissedAtEpochMs < LATER_SNOOZE_MS
+        val dismissed = if (laterStillActive) stored.dismissedVersionCode else 0
         val result = when (val d = UpdatePolicy.evaluate(manifest, trust, dismissed)) {
             UpdateDecision.UpToDate -> UpdateCheckResult.UpToDate
             is UpdateDecision.Available -> UpdateCheckResult.Available(d.release, d.mandatory, d.shouldPrompt)
@@ -419,6 +422,8 @@ class ApkUpdateManager @Inject constructor(
     }.getOrDefault(emptySet())
 
     companion object {
+        /** How long "Later" hides an optional update. */
+        const val LATER_SNOOZE_MS = 24 * 60 * 60 * 1000L
         private const val MAX_MANIFEST_BYTES = 256 * 1024
 
         fun sha256Hex(bytes: ByteArray): String =

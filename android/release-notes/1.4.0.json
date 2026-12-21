@@ -1,0 +1,20 @@
+{
+  "summary": "HabitzTrackz is now three apps in one: Habit tracker, Surplus calculator and Workout tracker.",
+  "whats_new": [
+    "Switch apps from the top of the screen: Habit tracker, Surplus calculator and Workout tracker, each with its own tabs",
+    "Surplus calculator: daily calories for maintaining, lean bulking or bulking, with protein, carbs and fat targets",
+    "Log food and your morning weight; see your weekly trend and whether to eat more or less",
+    "Workout tracker: ready Push / Pull / Legs / Upper / Lower split, editable days, exercises and weekdays",
+    "Log every set's weight and reps, see last time's numbers and your personal bests",
+    "Rest timer between sets, with a notification when the rest is over",
+    "Workout-day and morning weigh-in reminders",
+    "Every notification shows which app it comes from and opens that app",
+    "Backups now include your food, weight and workout data",
+    "The app reopens in the app you used last"
+  ],
+  "bug_fixes": [
+    "Tapping \"Later\" on an update now hides it for one day instead of for good, so you're reminded when you open the app"
+  ],
+  "security": [],
+  "mandatory": false
+}

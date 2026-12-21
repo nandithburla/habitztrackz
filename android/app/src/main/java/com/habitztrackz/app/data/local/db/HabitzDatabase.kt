@@ -24,6 +24,15 @@ import com.habitztrackz.app.data.local.entity.JournalEntryEntity
 import com.habitztrackz.app.data.local.entity.LocalProfileEntity
 import com.habitztrackz.app.data.local.entity.PersonalChallengeEntity
 import com.habitztrackz.app.data.local.entity.SocialChallengeCacheEntity
+import com.habitztrackz.app.data.local.tools.BodyWeightEntity
+import com.habitztrackz.app.data.local.tools.FoodLogEntity
+import com.habitztrackz.app.data.local.tools.SurplusDao
+import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
+import com.habitztrackz.app.data.local.tools.WorkoutDao
+import com.habitztrackz.app.data.local.tools.WorkoutDayEntity
+import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
+import com.habitztrackz.app.data.local.tools.WorkoutSessionEntity
+import com.habitztrackz.app.data.local.tools.WorkoutSetEntity
 
 @Database(
     entities = [
@@ -36,9 +45,16 @@ import com.habitztrackz.app.data.local.entity.SocialChallengeCacheEntity
         AchievementEntity::class,
         PersonalChallengeEntity::class,
         SocialChallengeCacheEntity::class,
-        DashboardLayoutConfigEntity::class
+        DashboardLayoutConfigEntity::class,
+        SurplusProfileEntity::class,
+        BodyWeightEntity::class,
+        FoodLogEntity::class,
+        WorkoutDayEntity::class,
+        WorkoutExerciseEntity::class,
+        WorkoutSessionEntity::class,
+        WorkoutSetEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class HabitzDatabase : RoomDatabase() {
@@ -52,6 +68,8 @@ abstract class HabitzDatabase : RoomDatabase() {
     abstract fun personalChallengeDao(): PersonalChallengeDao
     abstract fun socialChallengeDao(): SocialChallengeDao
     abstract fun dashboardLayoutDao(): DashboardLayoutDao
+    abstract fun surplusDao(): SurplusDao
+    abstract fun workoutDao(): WorkoutDao
 
     companion object {
         const val DATABASE_NAME = "habitztrackz_v1.db"
@@ -92,6 +110,29 @@ abstract class HabitzDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** V4 → V5: the Surplus calculator and Workout tracker get their own tables. Habit data is untouched. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_4_5_SQL.forEach(db::execSQL)
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }
+
+/** Filled from the exported schema (schemas/5.json) so it matches what Room expects exactly. */
+private val MIGRATION_4_5_SQL: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `surplus_profile` (`id` INTEGER NOT NULL, `sex` TEXT NOT NULL, `age` INTEGER NOT NULL, `heightCm` REAL NOT NULL, `weightKg` REAL NOT NULL, `activity` TEXT NOT NULL, `goal` TEXT NOT NULL, `customSurplus` INTEGER NOT NULL, `proteinPerKg` REAL NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+    "CREATE TABLE IF NOT EXISTS `body_weights` (`dateIso` TEXT NOT NULL, `weightKg` REAL NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`dateIso`))",
+    "CREATE TABLE IF NOT EXISTS `food_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateIso` TEXT NOT NULL, `name` TEXT NOT NULL, `calories` INTEGER NOT NULL, `proteinG` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS `index_food_logs_dateIso` ON `food_logs` (`dateIso`)",
+    "CREATE TABLE IF NOT EXISTS `workout_days` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, `weekdays` TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS `workout_exercises` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayId` INTEGER NOT NULL, `name` TEXT NOT NULL, `targetSets` INTEGER NOT NULL, `targetReps` TEXT NOT NULL, `restSeconds` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`dayId`) REFERENCES `workout_days`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_workout_exercises_dayId` ON `workout_exercises` (`dayId`)",
+    "CREATE TABLE IF NOT EXISTS `workout_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayId` INTEGER, `dayName` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `startedAtEpochMs` INTEGER NOT NULL, `finishedAtEpochMs` INTEGER)",
+    "CREATE INDEX IF NOT EXISTS `index_workout_sessions_dateIso` ON `workout_sessions` (`dateIso`)",
+    "CREATE TABLE IF NOT EXISTS `workout_sets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `exerciseName` TEXT NOT NULL, `setNumber` INTEGER NOT NULL, `weightKg` REAL NOT NULL, `reps` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, FOREIGN KEY(`sessionId`) REFERENCES `workout_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_workout_sets_sessionId` ON `workout_sets` (`sessionId`)",
+    "CREATE INDEX IF NOT EXISTS `index_workout_sets_exerciseName` ON `workout_sets` (`exerciseName`)"
+)
