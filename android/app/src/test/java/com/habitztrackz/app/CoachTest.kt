@@ -11,6 +11,16 @@ import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
 import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
 import com.habitztrackz.app.data.local.tools.WorkoutSessionEntity
 import com.habitztrackz.app.data.local.tools.WorkoutSetEntity
+import com.habitztrackz.app.data.remote.FoodItemDto
+import com.habitztrackz.app.data.remote.MealEntryDto
+import com.habitztrackz.app.data.remote.NutritionDraftDto
+import com.habitztrackz.app.data.remote.ShakeEntryDto
+import com.habitztrackz.app.data.remote.WorkoutDraftDto
+import com.habitztrackz.app.data.remote.WorkoutExerciseDto
+import com.habitztrackz.app.data.remote.WorkoutSetDto
+import com.habitztrackz.app.feature.coach.CoachItem
+import com.habitztrackz.app.feature.coach.Corrections
+import com.habitztrackz.app.feature.coach.DraftState
 import com.habitztrackz.app.feature.surplus.SurplusMath
 import com.habitztrackz.app.feature.workout.WorkoutMath
 import com.habitztrackz.app.feature.workout.WorkoutMath.NextStepKind
@@ -98,6 +108,55 @@ class CoachTest {
         listOf("hello", "{}", """{"format":"other"}""", text.replace("2500", "25"), text.replace("\"version\":1", "\"version\":2")).forEach { bad ->
             assertThrows(IllegalArgumentException::class.java) { CoachPlan.parse(json, bad) }
         }
+    }
+
+    // ---------------------------------------------------------------- corrections
+
+    private fun meals(vararg m: Pair<String, Double>, last: Boolean = false) = NutritionDraftDto(
+        meals = m.map { (meal, kcal) -> MealEntryDto("2026-12-25", meal, listOf(FoodItemDto("Roti", calories = kcal))) }, replacesLast = last
+    )
+
+    private fun item(id: Long, draft: NutritionDraftDto, state: DraftState, replaces: Long? = null) =
+        CoachItem(id, false, "", nutrition = draft, state = state, replacesItemId = replaces)
+
+    @Test
+    fun correctionFindsTheRightEntry() {
+        val breakfast = item(1, meals("BREAKFAST" to 300.0), DraftState.SAVED)
+        val lunch = item(2, meals("LUNCH" to 200.0), DraftState.OPEN)
+        fun base(items: List<CoachItem>, meal: String, last: Boolean) = Corrections.base(items, last) { i ->
+            Corrections.mealKeys(i.nutrition!!).any { it.second == meal }
+        }
+        // Correcting the lunch that is still waiting must not touch the saved breakfast, whatever the assistant claims.
+        assertEquals(2L, base(listOf(breakfast, lunch), "LUNCH", last = true)?.id)
+        assertNull(Corrections.savedIdBehind(lunch))
+        assertEquals(1L, Corrections.savedIdBehind(base(listOf(breakfast), "BREAKFAST", last = true)))
+        // The same meal again without "replaces" adds to it; the card says so.
+        assertNull(base(listOf(breakfast), "BREAKFAST", last = false))
+        // Correcting a correction still replaces the entry that was saved first.
+        assertEquals(1L, Corrections.savedIdBehind(item(3, meals("BREAKFAST" to 400.0), DraftState.OPEN, replaces = 1)))
+        assertNull(base(listOf(item(4, meals("LUNCH" to 1.0), DraftState.CLOSED)), "LUNCH", last = true))
+    }
+
+    @Test
+    fun correctingOneMealKeepsTheOthers() {
+        val old = meals("BREAKFAST" to 300.0, "LUNCH" to 200.0).copy(shake = ShakeEntryDto("2026-12-25", 1.0))
+        val fixed = Corrections.merge(old, meals("LUNCH" to 300.0, last = true))
+        assertEquals(listOf("BREAKFAST" to 300.0, "LUNCH" to 300.0), fixed.meals.map { it.meal to it.items.single().calories })
+        assertNotNull(fixed.shake)
+        // "That was dinner": the draft is taken as it is, and what disappears is named.
+        val moved = Corrections.merge(old, meals("DINNER" to 200.0))
+        assertEquals(listOf("DINNER"), moved.meals.map { it.meal })
+        assertEquals(listOf("Breakfast", "Lunch", "Shake"), Corrections.removed(old, moved).sorted())
+    }
+
+    @Test
+    fun correctingOneExerciseKeepsTheOthers() {
+        fun workout(vararg e: Pair<String, Int>) =
+            WorkoutDraftDto("2026-12-21", "Pull", exercises = e.map { (n, reps) -> WorkoutExerciseDto(n, sets = listOf(WorkoutSetDto(1, "7th tile", reps))) })
+        val old = workout("Lat pulldown" to 12, "Hammer curl" to 5)
+        val fixed = Corrections.merge(old, workout("hammer curl" to 8))
+        assertEquals(listOf(12, 8), fixed.exercises.map { it.sets.single().reps })
+        assertEquals(listOf("Lat pulldown"), Corrections.removed(old, Corrections.merge(old, workout("Hammer curl" to 8, "Face pull" to 15))))
     }
 
     // ---------------------------------------------------------------- workouts

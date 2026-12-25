@@ -1,5 +1,6 @@
 package com.habitztrackz.app.data.coach
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.habitztrackz.app.core.apps.ToolSettings
 import com.habitztrackz.app.data.local.db.HabitzDatabase
@@ -15,6 +16,7 @@ import com.habitztrackz.app.data.local.tools.WorkoutSetEntity
 import com.habitztrackz.app.data.remote.NutritionDraftDto
 import com.habitztrackz.app.data.remote.WorkoutDraftDto
 import com.habitztrackz.app.feature.workout.WorkoutMath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -118,6 +120,17 @@ class CoachRepository @Inject constructor(
         getPlan()?.let { savePlan(it.copy(nutrition = null)) }
     }
 
+    /** Ticking a habit must never make a saved entry look failed, or the user would save it twice. */
+    private suspend fun tick(plan: CoachPlan?, date: LocalDate, alsoDone: Set<String> = emptySet()) {
+        try {
+            habitSync.sync(plan, date, alsoDone)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("CoachRepository", "Habits not ticked: ${e.javaClass.simpleName}")
+        }
+    }
+
     // ---------------------------------------------------------------- food
 
     suspend fun addFood(date: LocalDate, name: String, calories: Int, proteinG: Int, meal: MealType?) {
@@ -128,7 +141,7 @@ class CoachRepository @Inject constructor(
                 proteinG = proteinG.coerceIn(0, 1_000), createdAtEpochMs = System.currentTimeMillis(), meal = meal?.name.orEmpty()
             )
         )
-        habitSync.sync(getPlan(), date)
+        tick(getPlan(), date)
     }
 
     /** Logs the plan's shake; [portion] 0.5 is half of it. */
@@ -144,7 +157,7 @@ class CoachRepository @Inject constructor(
                 carbsG = part(shake.carbsG), fatG = part(shake.fatG)
             )
         )
-        habitSync.sync(plan, date, if (creatine) setOf(HabitKeys.CREATINE) else emptySet())
+        tick(plan, date, if (creatine) setOf(HabitKeys.CREATINE) else emptySet())
         return id
     }
 
@@ -156,7 +169,7 @@ class CoachRepository @Inject constructor(
         if (surplus.getAllWeights().lastOrNull()?.dateIso == date.toString()) {
             surplus.getProfile()?.let { surplus.upsertProfile(it.copy(weightKg = kg, updatedAtEpochMs = now)) }
         }
-        habitSync.sync(getPlan(), date)
+        tick(getPlan(), date)
     }
 
     /** Saves a checked draft. [replace] is what an earlier Save created and this one corrects. */
@@ -191,7 +204,7 @@ class CoachRepository @Inject constructor(
             )
         }
         val plan = getPlan()
-        dates.forEach { habitSync.sync(plan, it) }
+        dates.forEach { tick(plan, it) }
 
         val lines = mutableListOf<String>()
         val target = plan?.nutrition?.calories to plan?.nutrition?.proteinG
@@ -254,11 +267,11 @@ class CoachRepository @Inject constructor(
             }
             id
         }
-        habitSync.sync(getPlan(), date)
+        tick(getPlan(), date)
         return SavedWorkout(sessionId, workoutFeedback(sessionId))
     }
 
-    suspend fun workoutFinished(date: LocalDate) = habitSync.sync(getPlan(), date)
+    suspend fun workoutFinished(date: LocalDate) = tick(getPlan(), date)
 
     /** Records and next steps after a workout; one short line each. */
     suspend fun workoutFeedback(sessionId: Long): List<String> {

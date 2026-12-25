@@ -111,33 +111,43 @@ class CoachAssistantViewModel @Inject constructor(
 
     private fun addError(message: String) = items.update { it + CoachItem(ids.incrementAndGet(), fromUser = false, text = message, isError = true) }
 
-    private suspend fun addNutrition(reply: String, draft: NutritionDraftDto?) {
-        val replaces = if (draft?.replacesLast == true) lastSavedId() else null
-        val hints = if (draft != null && replaces == null) coach.alreadyLogged(draft) else emptyList()
-        val meals = draft?.meals?.map { it.date to it.meal }.orEmpty().toSet()
-        items.update { list ->
-            // A corrected draft takes the place of the one still waiting, so the same meal can't be saved twice.
-            list.map { if (it.state == DraftState.OPEN && it.nutrition?.meals.orEmpty().any { m -> (m.date to m.meal) in meals }) it.copy(state = DraftState.CLOSED) else it } +
-                CoachItem(
-                    ids.incrementAndGet(), fromUser = false, text = reply, nutrition = draft, hints = hints, replacesItemId = replaces,
-                    state = if (draft != null) DraftState.OPEN else DraftState.CLOSED
-                )
-        }
+    private suspend fun addNutrition(reply: String, answer: NutritionDraftDto?) {
+        if (answer == null) return add(CoachItem(ids.incrementAndGet(), fromUser = false, text = reply))
+        val keys = Corrections.mealKeys(answer)
+        val base = Corrections.base(items.value, answer.replacesLast) { i -> i.nutrition?.let { d -> Corrections.mealKeys(d).any { it in keys } } == true }
+        val old = base?.nutrition
+        val draft = if (old != null) Corrections.merge(old, answer) else answer
+        val replaces = Corrections.savedIdBehind(base)
+        val hints = if (replaces == null) coach.alreadyLogged(draft) else removedHint(old?.let { Corrections.removed(it, draft) })
+        add(
+            CoachItem(ids.incrementAndGet(), fromUser = false, text = reply, nutrition = draft, hints = hints, replacesItemId = replaces, state = DraftState.OPEN),
+            closes = base
+        )
     }
 
-    private suspend fun addWorkout(reply: String, draft: WorkoutDraftDto?) {
-        val replaces = if (draft?.replacesLast == true) lastSavedId() else null
-        val existing = if (draft != null && replaces == null) coach.sameWorkout(draft)?.id else null
-        items.update { list ->
-            list.map { if (draft != null && it.state == DraftState.OPEN && it.workout?.date == draft.date && it.workout.day == draft.day) it.copy(state = DraftState.CLOSED) else it } +
-                CoachItem(
-                    ids.incrementAndGet(), fromUser = false, text = reply, workout = draft, existingSessionId = existing, replacesItemId = replaces,
-                    state = if (draft != null) DraftState.OPEN else DraftState.CLOSED
-                )
-        }
+    private suspend fun addWorkout(reply: String, answer: WorkoutDraftDto?) {
+        if (answer == null) return add(CoachItem(ids.incrementAndGet(), fromUser = false, text = reply))
+        val base = Corrections.base(items.value, answer.replacesLast) { it.workout?.date == answer.date && it.workout.day == answer.day }
+        val old = base?.workout
+        val draft = if (old != null) Corrections.merge(old, answer) else answer
+        val replaces = Corrections.savedIdBehind(base)
+        add(
+            CoachItem(
+                ids.incrementAndGet(), fromUser = false, text = reply, workout = draft, replacesItemId = replaces, state = DraftState.OPEN,
+                hints = if (replaces == null) emptyList() else removedHint(old?.let { Corrections.removed(it, draft) }),
+                existingSessionId = if (replaces == null) coach.sameWorkout(draft)?.id else null
+            ),
+            closes = base
+        )
     }
 
-    private fun lastSavedId(): Long? = items.value.lastOrNull { it.state == DraftState.SAVED }?.id
+    private fun removedHint(names: List<String>?): List<String> =
+        if (names.isNullOrEmpty()) emptyList() else listOf("Saving removes: ${names.joinToString(", ")}.")
+
+    /** Adds [item]; the waiting draft it corrects is closed, so the same thing can't be saved twice. */
+    private fun add(item: CoachItem, closes: CoachItem? = null) = items.update { list ->
+        list.map { if (it.id == closes?.id && it.state == DraftState.OPEN) it.copy(state = DraftState.CLOSED) else it } + item
+    }
 
     /** Saves the draft of [itemId]. [replaceExisting]: also remove the workout already logged that day. */
     fun save(itemId: Long, replaceExisting: Boolean = false) {
