@@ -1,36 +1,64 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.4.0",
-    "version_code": 1004000,
-    "release_date": "2026-12-21",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.4.0/HabitzTrackz-v1.4.0.apk",
-    "apk_size_bytes": 8124928,
-    "sha256": "ae8c85a3089d42571a95658be7b94b6bc59c00e180d827f870ac36527a7c26ad",
+    "version_name": "1.5.0",
+    "version_code": 1005000,
+    "release_date": "2026-12-25",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.5.0/HabitzTrackz-v1.5.0.apk",
+    "apk_size_bytes": 8358564,
+    "sha256": "69b42b15f9cdd124cf0b88d6ebe344d683d248639aad4fbaf94b1bad637e0a91",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "HabitzTrackz is now three apps in one: Habit tracker, Surplus calculator and Workout tracker.",
+      "summary": "Nutrition and Workout now have their own AI assistants: send a photo of your plate or paste your gym notes, check the result and save.",
       "whats_new": [
-        "Switch apps from the top of the screen: Habit tracker, Surplus calculator and Workout tracker, each with its own tabs",
-        "Surplus calculator: daily calories for maintaining, lean bulking or bulking, with protein, carbs and fat targets",
-        "Log food and your morning weight; see your weekly trend and whether to eat more or less",
-        "Workout tracker: ready Push / Pull / Legs / Upper / Lower split, editable days, exercises and weekdays",
-        "Log every set's weight and reps, see last time's numbers and your personal bests",
-        "Rest timer between sets, with a notification when the rest is over",
-        "Workout-day and morning weigh-in reminders",
-        "Every notification shows which app it comes from and opens that app",
-        "Backups now include your food, weight and workout data",
-        "The app reopens in the app you used last"
+        "\"Surplus calculator\" is now called Nutrition",
+        "Nutrition assistant: send a meal photo, a menu or text and get calories, protein, carbs and fat. It tells you when the photo doesn't match the amounts you wrote",
+        "Workout assistant: paste your gym notes and it turns them into clean sets, including left / right sides and drop sets",
+        "Nothing is saved until you check it and tap Save",
+        "Import your own plan file: daily targets, shake, workout split and habits",
+        "Log your daily shake with one tap, whole or half",
+        "Food is grouped by meal, with carbs and fat totals",
+        "Weekly weight check that suggests a new calorie target when you need one. You decide",
+        "Workout: sets per muscle this week, exercises ready for more weight, and machine weights in tiles",
+        "Linked habits are ticked for you from your food, weight and workout logs",
+        "Optional evening reminders when you're short on food or a meal isn't logged"
       ],
-      "bug_fixes": [
-        "Tapping \"Later\" on an update now hides it for one day instead of for good, so you're reminded when you open the app"
-      ],
+      "bug_fixes": [],
       "security": []
     }
   },
   "releases": [
+    {
+      "version_name": "1.5.0",
+      "version_code": 1005000,
+      "release_date": "2026-12-25",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.5.0/HabitzTrackz-v1.5.0.apk",
+      "apk_size_bytes": 8358564,
+      "sha256": "69b42b15f9cdd124cf0b88d6ebe344d683d248639aad4fbaf94b1bad637e0a91",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "Nutrition and Workout now have their own AI assistants: send a photo of your plate or paste your gym notes, check the result and save.",
+        "whats_new": [
+          "\"Surplus calculator\" is now called Nutrition",
+          "Nutrition assistant: send a meal photo, a menu or text and get calories, protein, carbs and fat. It tells you when the photo doesn't match the amounts you wrote",
+          "Workout assistant: paste your gym notes and it turns them into clean sets, including left / right sides and drop sets",
+          "Nothing is saved until you check it and tap Save",
+          "Import your own plan file: daily targets, shake, workout split and habits",
+          "Log your daily shake with one tap, whole or half",
+          "Food is grouped by meal, with carbs and fat totals",
+          "Weekly weight check that suggests a new calorie target when you need one. You decide",
+          "Workout: sets per muscle this week, exercises ready for more weight, and machine weights in tiles",
+          "Linked habits are ticked for you from your food, weight and workout logs",
+          "Optional evening reminders when you're short on food or a meal isn't logged"
+        ],
+        "bug_fixes": [],
+        "security": []
+      }
+    },
     {
       "version_name": "1.4.0",
       "version_code": 1004000,
