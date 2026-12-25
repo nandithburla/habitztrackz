@@ -212,7 +212,8 @@ Answer with ONE JSON object and nothing else:
 - meal is BREAKFAST, LUNCH, DINNER or SNACK. Choose by the user's words, else by the time in context.now. One \
 message can hold several meals.
 - One item per food. Each item holds the TOTAL for the amount eaten (3 roti = one item with the numbers of 3).
-- Only log food the user says they ate or that is on their plate in the photo. Never add a meal on your own. A \
+- Only log food the user says they ate or that is on their plate in the photo. Never add a meal on your own, and \
+never repeat a meal under another date or meal: one meal the user mentions is one entry in "meals". A \
 menu lists what was served, not what was eaten: use it only to name the food.
 - Use the user's own values in notes first, then context.data.saved_foods, then normal values for home-style \
 food. "estimated" is false only when the numbers come from the notes, a label or the user.
@@ -221,7 +222,7 @@ food. "estimated" is false only when the numbers come from the notes, a label or
 Subtract leftovers the user mentions.
 - With a photo, "photo_check" is one short sentence saying if the photo matches the amounts the user wrote, or \
 what looks different. Without a photo it is "".
-- The user's daily shake (context.data.shake) is logged only through "shake", never as items: {"date": "...", \
+- The user's daily shake (context.data.shake) is logged only through "shake", never inside "meals": {"date": "...", \
 "portion": 1, "creatine": true}. Half a shake is portion 0.5. creatine is false only if they say no creatine. \
 Set it only when the user says they had the shake.
 - "same as yesterday": copy the matching entries from context.data.yesterday to today.
@@ -350,6 +351,38 @@ def _tidy_workout(draft: WorkoutDraft, split: Any) -> None:
     draft.exercises = exercises
 
 
+_SAME_AGAIN = re.compile(r"\b(same|also|both|again|too|twice|every|each|repeat|as well)\b", re.IGNORECASE)
+
+
+def _tidy_meals(raw: Any, has_shake: bool) -> Any:
+    """The shake is not a meal, and an entry without food is nothing. Runs before validation."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("meals"), list):
+        return raw
+    meals = []
+    for entry in raw["meals"]:
+        if not isinstance(entry, dict):
+            continue
+        if has_shake and str(entry.get("meal", "")).strip().upper() == "SHAKE":
+            if not raw.get("shake"):
+                raw["shake"] = {"date": entry.get("date") or "", "portion": 1}
+        elif entry.get("items"):
+            meals.append(entry)
+    return {**raw, "meals": meals}
+
+
+def _drop_copies(draft: NutritionDraft, said: str) -> None:
+    """Models sometimes log one meal twice, under another day or meal. Keep the first unless the user asked for both."""
+    if _SAME_AGAIN.search(said):
+        return
+    seen, kept = set(), []
+    for entry in draft.meals:
+        key = tuple((i.name.lower(), i.calories) for i in entry.items)
+        if key not in seen:
+            seen.add(key)
+            kept.append(entry)
+    draft.meals = kept
+
+
 def _rejected(kind: str, error: ValidationError, response: Response) -> None:
     """Notes which fields were wrong, never what the user or the model wrote."""
     problems = [f"{'.'.join(str(p) for p in e['loc'])}:{e['type']}" for e in error.errors()][:5]
@@ -421,7 +454,7 @@ def nutrition(body: NutritionRequest, request: Request, response: Response) -> N
     if not raw_draft:
         return NutritionResponse(reply=_reply_text(data, UNREADABLE))
     try:
-        draft = NutritionDraft.model_validate(raw_draft)
+        draft = NutritionDraft.model_validate(_tidy_meals(raw_draft, "shake" in body.context.data))
     except ValidationError as exc:
         _rejected("nutrition", exc, response)
         return NutritionResponse(reply=UNREADABLE)
@@ -432,6 +465,7 @@ def nutrition(body: NutritionRequest, request: Request, response: Response) -> N
     for entry in [*draft.meals, draft.shake, draft.weight]:
         if entry is not None:
             entry.date = _clean_date(entry.date, today)
+    _drop_copies(draft, " ".join(m.content for m in body.messages if m.role == "user"))
     if body.image_jpeg_base64 is None:
         draft.photo_check = ""
     if not (draft.meals or draft.shake or draft.weight or draft.saved_foods):

@@ -210,3 +210,23 @@ def test_draft_without_its_wrapper(client, openrouter):  # noqa: F811
     data = _post(client, "nutrition").json()
     assert data["draft"]["meals"][0]["meal"] == "LUNCH"
     assert data["reply"] == "Please check this and tap Save."
+
+
+def test_invented_copies_and_shake_meals(client, openrouter):  # noqa: F811
+    """What the live model really answered: yesterday's dinner again as today's lunch, and the shake as a meal."""
+    rajma = [{"name": "Rajma", "calories": 200, "protein_g": 8}]
+    draft = {
+        "meals": [
+            {"date": "2026-12-24", "meal": "DINNER", "items": rajma},
+            {"date": "2026-12-25", "meal": "LUNCH", "items": rajma},
+            {"date": "2026-12-25", "meal": "SHAKE"},
+            {"date": "2026-12-25", "meal": "BREAKFAST", "items": []},
+        ]
+    }
+    openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Check this.", "draft": draft})]
+    shake = {"shake": {"calories": 1005}}
+    out = _post(client, "nutrition", text="yesterday dinner rajma, shake done", data=shake).json()["draft"]
+    assert [(m["date"], m["meal"]) for m in out["meals"]] == [("2026-12-24", "DINNER")]
+    assert out["shake"] == {"date": "2026-12-25", "portion": 1, "creatine": True}
+    both = _post(client, "nutrition", text="rajma yesterday and the same for lunch today", data=shake).json()["draft"]
+    assert len(both["meals"]) == 2
