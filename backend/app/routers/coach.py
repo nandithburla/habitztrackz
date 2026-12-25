@@ -14,7 +14,7 @@ import re
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app import assistant_llm
@@ -97,9 +97,28 @@ def _number(value: Any) -> Any:
 Number = Annotated[float, BeforeValidator(_number)]
 
 
+def _short(limit: int) -> BeforeValidator:
+    """Cuts long text instead of refusing the whole draft."""
+    return BeforeValidator(lambda v: v.strip()[:limit] if isinstance(v, str) else v)
+
+
+def _or_none(model: type[BaseModel]) -> BeforeValidator:
+    """An empty optional part ({"kg": null}) means "not said": leave it out and keep the rest."""
+
+    def check(value: Any) -> Any:
+        if not value:
+            return None
+        try:
+            return model.model_validate(value)
+        except ValidationError:
+            return None
+
+    return BeforeValidator(check)
+
+
 class FoodItem(_Draft):
-    name: str = Field(min_length=1, max_length=80)
-    amount: str = Field(default="", max_length=60)
+    name: Annotated[str, _short(80)] = Field(min_length=1)
+    amount: Annotated[str, _short(60)] = ""
     calories: Number = Field(ge=0, le=5000)
     protein_g: Number = Field(default=0, ge=0, le=400)
     carbs_g: Number = Field(default=0, ge=0, le=1000)
@@ -126,10 +145,10 @@ class WeightEntry(_Draft):
 
 class NutritionDraft(_Draft):
     meals: list[MealEntry] = Field(default_factory=list, max_length=12)
-    shake: ShakeEntry | None = None
-    weight: WeightEntry | None = None
+    shake: Annotated[ShakeEntry | None, _or_none(ShakeEntry)] = None
+    weight: Annotated[WeightEntry | None, _or_none(WeightEntry)] = None
     saved_foods: list[FoodItem] = Field(default_factory=list, max_length=5)
-    photo_check: str = Field(default="", max_length=300)
+    photo_check: Annotated[str, _short(300)] = ""
     replaces_last: bool = False
 
 
@@ -140,22 +159,22 @@ class NutritionResponse(BaseModel):
 
 class WorkoutSet(_Draft):
     set: int = Field(default=1, ge=1, le=100)
-    weight: str = Field(default="", max_length=40)
+    weight: Annotated[str, _short(40)] = ""
     reps: int = Field(ge=0, le=1000)
     side: Literal["", "R", "L"] = ""
     drop: bool = False
 
 
 class WorkoutExercise(_Draft):
-    name: str = Field(min_length=1, max_length=50)
+    name: Annotated[str, _short(50)] = Field(min_length=1)
     extra: bool = False
     sets: list[WorkoutSet] = Field(min_length=1, max_length=40)
 
 
 class WorkoutDraft(_Draft):
     date: str = ""
-    day: str = Field(min_length=1, max_length=30)
-    note: str = Field(default="", max_length=500)
+    day: Annotated[str, _short(30)] = "Free workout"
+    note: Annotated[str, _short(500)] = ""
     exercises: list[WorkoutExercise] = Field(min_length=1, max_length=20)
     replaces_last: bool = False
 
@@ -331,9 +350,17 @@ def _tidy_workout(draft: WorkoutDraft, split: Any) -> None:
     draft.exercises = exercises
 
 
-def _rejected(kind: str, error: ValidationError) -> None:
+def _rejected(kind: str, error: ValidationError, response: Response) -> None:
     """Notes which fields were wrong, never what the user or the model wrote."""
-    log.warning("%s draft rejected: %s", kind, [(".".join(map(str, e["loc"])), e["type"]) for e in error.errors()][:5])
+    problems = [f"{'.'.join(str(p) for p in e['loc'])}:{e['type']}" for e in error.errors()][:5]
+    log.warning("%s draft rejected: %s", kind, problems)
+    # Field names come from this file, but an unknown key could be model text: keep plain characters only.
+    response.headers["X-Draft-Rejected"] = re.sub(r"[^A-Za-z0-9_.:,]", "", ",".join(problems))[:200]
+
+
+def _draft_of(data: dict, marker: str) -> Any:
+    """The draft, also when the model forgot the "draft" wrapper and put its fields at the top."""
+    return data.get("draft") or (data if data.get(marker) else None)
 
 
 def _ask(prompt: str, body: CoachRequest, request: Request, image: str | None = None) -> dict | str:
@@ -386,17 +413,17 @@ def _reply_text(data: dict, fallback: str) -> str:
     response_model=NutritionResponse,
     dependencies=[Depends(rate_limit("assistant", "rate_limit_assistant"))],
 )
-def nutrition(body: NutritionRequest, request: Request) -> NutritionResponse:
+def nutrition(body: NutritionRequest, request: Request, response: Response) -> NutritionResponse:
     data = _ask(NUTRITION_PROMPT, body, request, body.image_jpeg_base64)
     if isinstance(data, str):
         return NutritionResponse(reply=data[:1000])
-    raw_draft = data.get("draft")
+    raw_draft = _draft_of(data, "meals")
     if not raw_draft:
         return NutritionResponse(reply=_reply_text(data, UNREADABLE))
     try:
         draft = NutritionDraft.model_validate(raw_draft)
     except ValidationError as exc:
-        _rejected("nutrition", exc)
+        _rejected("nutrition", exc, response)
         return NutritionResponse(reply=UNREADABLE)
 
     today = body.context.today
@@ -417,17 +444,17 @@ def nutrition(body: NutritionRequest, request: Request) -> NutritionResponse:
     response_model=WorkoutResponse,
     dependencies=[Depends(rate_limit("assistant", "rate_limit_assistant"))],
 )
-def workout(body: CoachRequest, request: Request) -> WorkoutResponse:
+def workout(body: CoachRequest, request: Request, response: Response) -> WorkoutResponse:
     data = _ask(WORKOUT_PROMPT, body, request)
     if isinstance(data, str):
         return WorkoutResponse(reply=data[:1000])
-    raw_draft = data.get("draft")
+    raw_draft = _draft_of(data, "exercises")
     if not raw_draft:
         return WorkoutResponse(reply=_reply_text(data, UNREADABLE))
     try:
         draft = WorkoutDraft.model_validate(raw_draft)
     except ValidationError as exc:
-        _rejected("workout", exc)
+        _rejected("workout", exc, response)
         return WorkoutResponse(reply=UNREADABLE)
     draft.date = _clean_date(draft.date, body.context.today)
     _tidy_workout(draft, body.context.data.get("split"))

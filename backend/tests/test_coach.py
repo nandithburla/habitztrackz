@@ -109,8 +109,10 @@ def test_question_has_no_draft(client, openrouter):  # noqa: F811
 def test_bad_drafts_are_never_passed_on(client, openrouter):  # noqa: F811
     bad = {"meals": [{"date": "x", "meal": "LUNCH", "items": [{"name": "Rice", "calories": -5}]}]}
     openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Done!", "draft": bad})]
-    data = _post(client, "nutrition").json()
+    r = _post(client, "nutrition")
+    data = r.json()
     assert data["draft"] is None
+    assert r.headers["X-Draft-Rejected"] == "meals.0.items.0.calories:greater_than_equal"
     assert "couldn't read" in data["reply"]
 
 
@@ -189,10 +191,22 @@ def test_sides_and_drop_sets_the_model_split_up(client, openrouter):  # noqa: F8
 def test_loose_types_are_accepted(client, openrouter):  # noqa: F811
     draft = {
         "meals": [{"meal": "lunch", "items": [{"name": "Dal", "amount": 1, "calories": "~120 kcal", "fat_g": None}]}],
+        "weight": {"date": "2026-12-25", "kg": None},
+        "shake": {},
         "saved_foods": None,
         "photo_check": None,
         "replaces_last": None,
     }
     openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Check this.", "draft": draft})]
-    meal = _post(client, "nutrition").json()["draft"]["meals"][0]
+    out = _post(client, "nutrition", data={"shake": {}}).json()["draft"]
+    assert out["weight"] is None
+    assert out["shake"] is None  # {} means "no shake", never a full one
+    meal = out["meals"][0]
     assert (meal["date"], meal["meal"], meal["items"][0]["calories"]) == ("2026-12-25", "LUNCH", 120)
+
+
+def test_draft_without_its_wrapper(client, openrouter):  # noqa: F811
+    openrouter.responses[KEYS[0]] = [_openrouter_ok(LUNCH)]
+    data = _post(client, "nutrition").json()
+    assert data["draft"]["meals"][0]["meal"] == "LUNCH"
+    assert data["reply"] == "Please check this and tap Save."
