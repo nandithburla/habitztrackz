@@ -1,0 +1,19 @@
+{
+  "summary": "Nutrition and Workout now have their own AI assistants: send a photo of your plate or paste your gym notes, check the result and save.",
+  "whats_new": [
+    "\"Surplus calculator\" is now called Nutrition",
+    "Nutrition assistant: send a meal photo, a menu or text and get calories, protein, carbs and fat. It tells you when the photo doesn't match the amounts you wrote",
+    "Workout assistant: paste your gym notes and it turns them into clean sets, including left / right sides and drop sets",
+    "Nothing is saved until you check it and tap Save",
+    "Import your own plan file: daily targets, shake, workout split and habits",
+    "Log your daily shake with one tap, whole or half",
+    "Food is grouped by meal, with carbs and fat totals",
+    "Weekly weight check that suggests a new calorie target when you need one. You decide",
+    "Workout: sets per muscle this week, exercises ready for more weight, and machine weights in tiles",
+    "Linked habits are ticked for you from your food, weight and workout logs",
+    "Optional evening reminders when you're short on food or a meal isn't logged"
+  ],
+  "bug_fixes": [],
+  "security": [],
+  "mandatory": false
+}

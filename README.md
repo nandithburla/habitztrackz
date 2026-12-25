@@ -3,7 +3,7 @@
 # HabitzTrackz
 
 **Three apps in one, offline-first, for Android.**
-A habit tracker, a calorie surplus calculator and a workout tracker, with no account and no cloud.
+A habit tracker, a nutrition tracker and a workout tracker, with no account and no cloud.
 
 [![Latest release](https://img.shields.io/github/v/release/nandithburla/habitztrackz?label=download&color=16a34a)](https://habitztrackz.vercel.app/apk)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/nandithburla/habitztrackz/android-ci.yml?branch=main&label=android%20ci)](https://github.com/nandithburla/habitztrackz/actions/workflows/android-ci.yml)
@@ -18,7 +18,7 @@ A habit tracker, a calorie surplus calculator and a workout tracker, with no acc
 
 ## Why HabitzTrackz
 
-- **Private by design.** Your habits, records and notes are stored only on your phone. You don't need an account, and there is no tracking or advertising.
+- **Private by design.** Your habits, records and notes are stored on your phone. Only optional features you turn on (the assistants and social challenges) send anything. You don't need an account, and there is no tracking or advertising.
 - **Simple on the surface.** One tap marks a habit done. Everything else is a tap or a long-press away.
 - **Works offline.** Every core feature works with no internet connection.
 
@@ -29,8 +29,8 @@ Tap the app name at the top of the screen to switch. Each app has its own tabs, 
 | App | What it does |
 |---|---|
 | ✅ **Habit tracker** | Habits, streaks, reminders, full-screen alarms, calendar, insights and the assistant (details below). |
-| 🍽️ **Surplus calculator** | Daily calories for maintaining, lean bulking or bulking (Mifflin-St Jeor), protein / carbs / fat targets, food and morning weigh-in logging, and a weekly trend with advice. |
-| 🏋️ **Workout tracker** | A Push / Pull / Legs / Upper / Lower split you can edit, set-by-set logging with last time's numbers, personal bests, a rest timer and workout-day reminders. |
+| 🍽️ **Nutrition** | Daily calorie and protein targets, calculated or your own, food by meal, weigh-ins and weekly advice. Its optional assistant reads a photo of your plate, a menu or text and works out the calories for you to check and save. |
+| 🏋️ **Workout tracker** | A split you can edit, set-by-set logging with last time's numbers, personal bests, weekly sets per muscle, a rest timer and reminders. Its optional assistant turns pasted gym notes into clean sets. |
 
 ## Habit tracker features
 

@@ -28,8 +28,8 @@ enum class AppSpace(
     val accentArgb: Long
 ) {
     HABITS("habits", "Habit tracker", "Habits, streaks, reminders and alarms", Icons.Rounded.CheckCircle, 0xFF6366F1),
-    SURPLUS("surplus", "Surplus calculator", "Calories, macros and weight for gaining", Icons.Rounded.LocalDining, 0xFFF59E0B),
-    WORKOUT("workout", "Workout tracker", "Your PPLUL split, sets, reps and records", Icons.Rounded.FitnessCenter, 0xFF10B981);
+    SURPLUS("surplus", "Nutrition", "Meals, calories, protein and weight", Icons.Rounded.LocalDining, 0xFFF59E0B),
+    WORKOUT("workout", "Workout tracker", "Your split, sets, reps and records", Icons.Rounded.FitnessCenter, 0xFF10B981);
 
     val accent: Color get() = Color(accentArgb)
     val deepLink: String get() = "habitztrackz://app/$id"
@@ -39,7 +39,7 @@ enum class AppSpace(
     }
 }
 
-/** Small settings for the Surplus calculator and Workout tracker, plus which app was open last. */
+/** Small settings for Nutrition and Workout tracker, plus which app was open last. */
 @Singleton
 class ToolSettings @Inject constructor(@ApplicationContext context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("tool_settings", Context.MODE_PRIVATE)
@@ -65,6 +65,15 @@ class ToolSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getInt(KEY_WEIGH_MIN, 7 * 60 + 30)
         set(value) { prefs.edit().putInt(KEY_WEIGH_MIN, value.coerceIn(0, 1439)).apply() }
 
+    /** Evening reminders: short on food (8 PM) and a meal that isn't logged (10 PM). */
+    var foodRemindersOn: Boolean
+        get() = prefs.getBoolean(KEY_FOOD_ON, false)
+        set(value) { prefs.edit().putBoolean(KEY_FOOD_ON, value).apply() }
+
+    /** Whether the user agreed that this app's assistant sends messages to the AI service. */
+    fun aiConsent(app: AppSpace): Boolean = prefs.getBoolean(KEY_AI_CONSENT + app.id, false)
+    fun setAiConsent(app: AppSpace) = prefs.edit().putBoolean(KEY_AI_CONSENT + app.id, true).apply()
+
     var restTimerSound: Boolean
         get() = prefs.getBoolean(KEY_REST_NOTIFY, true)
         set(value) { prefs.edit().putBoolean(KEY_REST_NOTIFY, value).apply() }
@@ -88,6 +97,8 @@ class ToolSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_WORKOUT_MIN = "workout_reminder_minutes"
         const val KEY_WEIGH_ON = "weigh_in_on"
         const val KEY_WEIGH_MIN = "weigh_in_minutes"
+        const val KEY_FOOD_ON = "food_reminders_on"
+        const val KEY_AI_CONSENT = "ai_consent_"
         const val KEY_REST_NOTIFY = "rest_timer_notify"
         const val KEY_SPLIT_SEEDED = "split_seeded"
     }

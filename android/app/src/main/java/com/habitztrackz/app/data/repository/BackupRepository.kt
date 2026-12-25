@@ -30,8 +30,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.habitztrackz.app.data.coach.CoachPlan
 import com.habitztrackz.app.data.local.tools.BodyWeightEntity
+import com.habitztrackz.app.data.local.tools.CoachPlanEntity
 import com.habitztrackz.app.data.local.tools.FoodLogEntity
+import com.habitztrackz.app.data.local.tools.SavedFoodEntity
 import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
 import com.habitztrackz.app.data.local.tools.WorkoutDayEntity
 import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
@@ -51,7 +54,7 @@ data class BackupPayload(
     val journalEntries: List<JournalEntryEntity> = emptyList(),
     val achievements: List<AchievementEntity> = emptyList(),
     val personalChallenges: List<PersonalChallengeEntity> = emptyList(),
-    // Surplus calculator and Workout tracker (absent in backups from before v1.4.0, so they default to empty).
+    // Nutrition and Workout tracker (absent in backups from before v1.4.0, so they default to empty).
     val surplusProfile: SurplusProfileEntity? = null,
     val bodyWeights: List<BodyWeightEntity> = emptyList(),
     val foodLogs: List<FoodLogEntity> = emptyList(),
@@ -59,6 +62,8 @@ data class BackupPayload(
     val workoutExercises: List<WorkoutExerciseEntity> = emptyList(),
     val workoutSessions: List<WorkoutSessionEntity> = emptyList(),
     val workoutSets: List<WorkoutSetEntity> = emptyList(),
+    val savedFoods: List<SavedFoodEntity> = emptyList(),
+    val coachPlan: CoachPlanEntity? = null,
     val embeddedPhotosBase64: Map<String, String> = emptyMap()
 )
 
@@ -144,6 +149,8 @@ class BackupRepository @Inject constructor(
             workoutExercises = db.workoutDao().getAllExercises(),
             workoutSessions = db.workoutDao().getAllSessions(),
             workoutSets = db.workoutDao().getAllSets(),
+            savedFoods = db.surplusDao().getSavedFoods(),
+            coachPlan = db.surplusDao().getCoachPlan(),
             embeddedPhotosBase64 = photosMap
         )
     }
@@ -454,7 +461,7 @@ class BackupRepository @Inject constructor(
     }
 
     /**
-     * Surplus calculator and Workout tracker data. REPLACE swaps it for the backup's; MERGE keeps what is on the
+     * Nutrition and Workout tracker data. REPLACE swaps it for the backup's; MERGE keeps what is on the
      * phone and adds what is missing (a weigh-in per day, food and workouts not already here, the split only if
      * the phone has none). Must run inside the restore transaction.
      */
@@ -463,6 +470,7 @@ class BackupRepository @Inject constructor(
         val workout = db.workoutDao()
         if (mode == RestoreMode.REPLACE) {
             surplus.deleteProfile(); surplus.deleteAllWeights(); surplus.deleteAllFood()
+            surplus.deleteAllSavedFoods(); surplus.deleteCoachPlan()
             workout.deleteAllSessions(); workout.deleteAllDays()
         }
         payload.surplusProfile?.let { if (mode == RestoreMode.REPLACE || surplus.getProfile() == null) surplus.upsertProfile(it.copy(id = 1)) }
@@ -474,6 +482,13 @@ class BackupRepository @Inject constructor(
         }
         val localFood = surplus.getAllFood().map { it.dateIso to it.createdAtEpochMs }.toSet()
         payload.foodLogs.filter { (it.dateIso to it.createdAtEpochMs) !in localFood }.forEach { surplus.insertFood(it.copy(id = 0)) }
+
+        val localSaved = surplus.getSavedFoods().map { it.name.lowercase() }.toSet()
+        payload.savedFoods.filter { it.name.lowercase() !in localSaved }.forEach { surplus.insertSavedFood(it.copy(id = 0)) }
+        payload.coachPlan?.let { plan ->
+            // Restored habits get new ids, so the plan finds its habits by name again.
+            if (surplus.getCoachPlan() == null) surplus.upsertCoachPlan(plan.copy(id = 1, json = CoachPlan.withoutHabitIds(json, plan.json)))
+        }
 
         val dayIds = mutableMapOf<Long, Long>()
         if (workout.getDays().isEmpty()) {

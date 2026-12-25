@@ -1006,7 +1006,9 @@ fun LegalInfoScreen(
         "help" -> "Help & Support" to """
             • Your data: Habits, check-ins, notes and photos are stored only on this phone and work offline.
             • Streaks: Only scheduled days count. Rest days and paused periods never break a streak.
-            • Assistant: Tap the mic on the home screen to create habits, add reminders or mark habits done by voice or text.
+            • Habit assistant: Tap the mic on the home screen to create habits, add reminders or mark habits done by voice or text.
+            • Nutrition assistant: Tap the camera button to send a meal photo, a menu or text. Check the result, then tap Save.
+            • Workout assistant: Tap the star button to paste your gym notes. Check the result, then tap Save.
             • Backups: The app keeps the last 7 daily backups. They are deleted if you uninstall, so link an external folder or export an encrypted backup to keep copies.
             • Widgets: Add the Compact or Daily List widget from your home screen. They hide their content while the app is locked.
             • Support: Report problems at github.com/nandithburla/habitztrackz/issues. Website: habitztrackz.vercel.app
@@ -1020,16 +1022,17 @@ fun LegalInfoScreen(
             • Coil Image Loader (Apache 2.0)
         """.trimIndent()
         "privacy" -> "Privacy Policy" to """
-            1. Stored on your phone: Habits, check-ins, notes, photos and analytics stay on this device unless you export a backup.
+            1. Stored on your phone: Habits, check-ins, notes, photos, food, weight, workouts and analytics stay on this device unless you export a backup or use an assistant as described below.
             2. No accounts or tracking: No sign-up, no analytics, no advertising.
-            3. Assistant (optional): When you use it, your messages, your device's local time and your habit names are sent to the HabitzTrackz server and an AI provider through OpenRouter to understand your request. HabitzTrackz does not store them. History, notes and photos are never sent.
-            4. Social challenges (optional): Only a random participant ID, your chosen display name and your progress percentage are sent.
-            5. Update checks: The app downloads a public version file from GitHub. No personal data is sent.
+            3. Habit assistant (optional): When you use it, your messages, your device's local time and your habit names are sent to the HabitzTrackz server and an AI provider through OpenRouter to understand your request. HabitzTrackz does not store them. Habit history, notes and photos are never sent.
+            4. Nutrition and Workout assistants (optional): Each asks for your agreement first. Nutrition sends your messages, the meal photos you attach, your targets, today's and yesterday's food, average weight, saved foods and plan notes. Workout sends your messages, split, recent and best sets and plan notes. They go through the HabitzTrackz server to an AI provider through OpenRouter. HabitzTrackz does not store them, but the free AI provider may.
+            5. Social challenges (optional): Only a random participant ID, your chosen display name and your progress percentage are sent.
+            6. Update checks: The app downloads a public version file from GitHub. No personal data is sent.
         """.trimIndent()
         else -> "Terms of Use" to """
             1. Downloads: HabitzTrackz is distributed as a signed APK from habitztrackz.vercel.app and GitHub Releases. Install updates only through the app or the official website.
             2. Your data: Your data is stored only on your phone, so keep a backup before you switch phones or uninstall.
-            3. Assistant: AI replies can be wrong. Check habits and reminders it creates.
+            3. Assistants: AI replies can be wrong. Calories and protein are estimates, and nothing here is medical advice. Check everything before you save it.
             4. Social challenges: Progress is self-reported.
             5. Reminders: Delivery depends on Android's power management and the permissions you allow.
         """.trimIndent()

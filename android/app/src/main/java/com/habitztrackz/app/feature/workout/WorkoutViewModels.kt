@@ -7,6 +7,7 @@ import com.habitztrackz.app.core.apps.RestTimer
 import com.habitztrackz.app.core.apps.RestTimerState
 import com.habitztrackz.app.core.apps.ToolReminderScheduler
 import com.habitztrackz.app.core.apps.ToolSettings
+import com.habitztrackz.app.data.coach.CoachRepository
 import com.habitztrackz.app.data.local.db.HabitzDatabase
 import com.habitztrackz.app.data.local.tools.WorkoutDayEntity
 import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
@@ -32,13 +33,17 @@ data class DayPlan(val day: WorkoutDayEntity, val exercises: List<WorkoutExercis
 
 data class SessionSummary(val session: WorkoutSessionEntity, val setCount: Int, val volumeKg: Double, val exercises: Int)
 
+/** One muscle's sets this week against its weekly target. */
+data class MuscleSets(val muscle: String, val done: Int, val target: Int)
+
 data class WorkoutReminder(val on: Boolean, val minutes: Int)
 
 @HiltViewModel
 class WorkoutViewModel @Inject constructor(
     private val db: HabitzDatabase,
     private val settings: ToolSettings,
-    private val scheduler: ToolReminderScheduler
+    private val scheduler: ToolReminderScheduler,
+    coach: CoachRepository
 ) : ViewModel() {
     private val dao = db.workoutDao()
     val today: LocalDate = LocalDate.now()
@@ -56,13 +61,41 @@ class WorkoutViewModel @Inject constructor(
         val bySession = sets.groupBy { it.sessionId }
         sessions.map { s ->
             val own = bySession[s.id].orEmpty()
-            SessionSummary(s, own.size, WorkoutMath.volume(own), own.map { it.exerciseName.lowercase() }.distinct().size)
+            SessionSummary(s, WorkoutMath.countSets(own), WorkoutMath.volume(own), own.map { it.exerciseName.lowercase() }.distinct().size)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val personalBests: StateFlow<List<PersonalBest>> = dao.observeAllSets()
         .map { WorkoutMath.personalBests(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Sets per muscle this week; empty until a plan with weekly targets is imported. */
+    val weekSets: StateFlow<List<MuscleSets>> = combine(
+        coach.observePlan(), dao.observeSessions(), dao.observeAllSets(), dao.observeExercises()
+    ) { plan, sessions, sets, exercises ->
+        val done = CoachRepository.weekMuscleSets(today, sessions, sets, exercises)
+        plan?.workout?.weeklySets.orEmpty().map { (muscle, target) -> MuscleSets(muscle, done[muscle.lowercase()] ?: 0, target) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** The last weight per exercise (lowercase name) as written, e.g. "7th tile". */
+    val lastWeights: StateFlow<Map<String, String>> = dao.observeAllSets().map { sets ->
+        sets.filter { !it.isDrop }.groupBy { it.exerciseName.trim().lowercase() }.mapValues { (_, own) ->
+            val newest = own.maxBy { it.createdAtEpochMs }.sessionId
+            WorkoutMath.weightText(own.filter { it.sessionId == newest }.maxBy { WorkoutMath.loadOf(it).value })
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Exercises ready for more weight, and ones that are stuck. */
+    val nextSteps: StateFlow<List<WorkoutMath.NextStep>> = combine(
+        dao.observeExercises(), dao.observeSessions(), dao.observeAllSets()
+    ) { exercises, sessions, sets ->
+        val order = sessions.sortedByDescending { it.startedAtEpochMs }.map { it.id }
+        val byName = sets.groupBy { it.exerciseName.trim().lowercase() }
+        exercises.distinctBy { it.name.trim().lowercase() }.mapNotNull { e ->
+            val bySession = byName[e.name.trim().lowercase()].orEmpty().groupBy { it.sessionId }
+            WorkoutMath.nextStep(e.name, e.targetSets, e.targetReps, order.mapNotNull { bySession[it] })
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val reminder: StateFlow<WorkoutReminder> = settings.changes()
         .map { WorkoutReminder(settings.workoutReminderOn, settings.workoutReminderMinutes) }
@@ -162,7 +195,8 @@ data class SessionExercise(
 class WorkoutSessionViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     db: HabitzDatabase,
-    private val restTimer: RestTimer
+    private val restTimer: RestTimer,
+    private val coach: CoachRepository
 ) : ViewModel() {
     private val dao = db.workoutDao()
     val sessionId: Long = savedStateHandle.get<Long>("sessionId") ?: 0L
@@ -210,20 +244,23 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun logSet(exercise: SessionExercise, weightKg: Double, reps: Int) = viewModelScope.launch {
-        if (reps <= 0 || weightKg < 0) return@launch
+    /** [weight] as written: "7.5" is kg, "7th tile" a machine step. */
+    fun logSet(exercise: SessionExercise, weight: String, reps: Int) = viewModelScope.launch {
+        if (reps <= 0) return@launch
+        val (kg, text) = WorkoutMath.storedWeight(weight)
         val earlier = dao.getAllSets().filter { it.exerciseName.trim().equals(exercise.name.trim(), ignoreCase = true) }
         val set = WorkoutSetEntity(
             sessionId = sessionId,
             exerciseName = exercise.name,
-            setNumber = exercise.sets.size + 1,
-            weightKg = weightKg,
+            setNumber = (exercise.sets.maxOfOrNull { it.setNumber } ?: 0) + 1,
+            weightKg = kg,
             reps = reps,
-            createdAtEpochMs = System.currentTimeMillis()
+            createdAtEpochMs = System.currentTimeMillis(),
+            weightText = text
         )
         dao.insertSet(set)
         if (WorkoutMath.isPersonalRecord(set, earlier)) {
-            _events.tryEmit("New personal best: ${exercise.name} ${WorkoutMath.setText(weightKg, reps)}")
+            _events.tryEmit("New personal best: ${exercise.name} ${WorkoutMath.setText(set)}")
         }
         restTimer.start(exercise.plan?.restSeconds ?: 90, exercise.name)
     }
@@ -242,6 +279,7 @@ class WorkoutSessionViewModel @Inject constructor(
         val s = dao.getSession(sessionId) ?: return@launch
         restTimer.stop()
         dao.updateSession(s.copy(finishedAtEpochMs = System.currentTimeMillis()))
+        runCatching { LocalDate.parse(s.dateIso) }.getOrNull()?.let { coach.workoutFinished(it) }
         onDone()
     }
 

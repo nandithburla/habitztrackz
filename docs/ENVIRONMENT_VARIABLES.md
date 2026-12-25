@@ -40,6 +40,7 @@ Define secrets and variables at **repository** level. The jobs that deploy run i
 
 Optional tuning, with defaults:
 - `OPENROUTER_MODELS=google/gemma-4-31b-it:free,meta/muse-ember-1.1:free,openrouter/free` (up to 3, tried in order by OpenRouter; keep `:free` models to avoid charges)
+- `OPENROUTER_VISION_MODELS=google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free` (used for meal photos; same rules)
 - `RATE_LIMIT_ASSISTANT=12` (per client per minute), `ASSISTANT_DAILY_LIMIT_PER_IP=150`, `ASSISTANT_DAILY_LIMIT_TOTAL=1500`
 - `ASSISTANT_ATTEMPT_TIMEOUT_SECONDS=20`, `ASSISTANT_TOTAL_TIMEOUT_SECONDS=50`
 - `RESULT_RETENTION_DAYS=7`

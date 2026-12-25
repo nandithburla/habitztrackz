@@ -17,7 +17,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.habitztrackz.app.MainActivity
 import com.habitztrackz.app.R
+import com.habitztrackz.app.data.coach.CoachRepository
+import com.habitztrackz.app.data.coach.MealType
+import com.habitztrackz.app.data.coach.NutritionCoach
+import com.habitztrackz.app.data.coach.totals
 import com.habitztrackz.app.data.local.db.HabitzDatabase
+import com.habitztrackz.app.feature.surplus.SurplusMath
 import com.habitztrackz.app.feature.workout.WorkoutMath
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +39,7 @@ import javax.inject.Singleton
 
 /**
  * Notifications for the three apps. Every notification is in its app's channel group (so Android's settings list
- * them under "Habit tracker", "Surplus calculator" and "Workout tracker"), carries the app's name in its header and
+ * them under "Habit tracker", "Nutrition" and "Workout tracker"), carries the app's name in its header and
  * colour, and opens that app when tapped.
  */
 @Singleton
@@ -47,7 +52,10 @@ class AppNotifications @Inject constructor(@ApplicationContext private val conte
 
         const val ID_WORKOUT_REMINDER = 70_001
         const val ID_REST_DONE = 70_002
+        const val CHANNEL_FOOD = "nutrition_food_reminders"
         const val ID_WEIGH_IN = 71_001
+        const val ID_FOOD_SHORT = 71_002
+        const val ID_MEAL_MISSING = 71_003
 
         fun groupId(app: AppSpace) = "group_${app.id}"
     }
@@ -68,6 +76,10 @@ class AppNotifications @Inject constructor(@ApplicationContext private val conte
                 },
                 NotificationChannel(CHANNEL_SURPLUS_REMINDERS, "Weigh-in reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Reminds you to log your morning weight."
+                    group = groupId(AppSpace.SURPLUS)
+                },
+                NotificationChannel(CHANNEL_FOOD, "Evening food check", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Tells you in the evening if you're short on food or a meal isn't logged."
                     group = groupId(AppSpace.SURPLUS)
                 }
             )
@@ -125,7 +137,31 @@ class AppNotifications @Inject constructor(@ApplicationContext private val conte
         ID_WEIGH_IN,
         builder(AppSpace.SURPLUS, CHANNEL_SURPLUS_REMINDERS)
             .setContentTitle("Morning weigh-in")
-            .setContentText("Log today's weight to keep your surplus on track.")
+            .setContentText("Log today's weight, before eating.")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+    )
+
+    fun showFoodShort(caloriesLeft: Int, proteinLeft: Int, fix: String) {
+        val left = listOfNotNull(
+            if (caloriesLeft > 0) "%,d kcal".format(caloriesLeft) else null,
+            if (proteinLeft > 0) "$proteinLeft g protein" else null
+        ).joinToString(" and ")
+        val text = "Easiest fix: $fix."
+        notify(
+            ID_FOOD_SHORT,
+            builder(AppSpace.SURPLUS, CHANNEL_FOOD)
+                .setContentTitle("$left left today")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        )
+    }
+
+    fun showMealMissing(missing: List<String>) = notify(
+        ID_MEAL_MISSING,
+        builder(AppSpace.SURPLUS, CHANNEL_FOOD)
+            .setContentTitle("Not logged today: ${missing.joinToString(", ")}")
+            .setContentText("Did you eat? Tap to log it, or eat something to replace it.")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
     )
 }
@@ -168,11 +204,27 @@ class ToolReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: ToolSettings
 ) {
+    companion object {
+        const val FOOD_SHORT_MINUTES = 20 * 60
+        const val MEAL_MISSING_MINUTES = 22 * 60
+    }
+
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     fun rescheduleAll() {
         scheduleWorkoutReminder()
         scheduleWeighIn()
+        scheduleFoodChecks()
+    }
+
+    fun scheduleFoodChecks() {
+        listOf(ToolReminderReceiver.ACTION_FOOD_SHORT to 4, ToolReminderReceiver.ACTION_MEAL_MISSING to 5).forEach { (action, code) ->
+            val pending = pending(action, code)
+            alarmManager.cancel(pending)
+            if (settings.foodRemindersOn) {
+                setAt(nextTrigger(if (action == ToolReminderReceiver.ACTION_FOOD_SHORT) FOOD_SHORT_MINUTES else MEAL_MISSING_MINUTES), pending)
+            }
+        }
     }
 
     fun scheduleWorkoutReminder() {
@@ -224,6 +276,8 @@ class ToolReminderReceiver : BroadcastReceiver() {
         const val ACTION_WORKOUT = "com.habitztrackz.app.WORKOUT_REMINDER"
         const val ACTION_WEIGH_IN = "com.habitztrackz.app.WEIGH_IN_REMINDER"
         const val ACTION_REST_DONE = "com.habitztrackz.app.REST_DONE"
+        const val ACTION_FOOD_SHORT = "com.habitztrackz.app.FOOD_SHORT"
+        const val ACTION_MEAL_MISSING = "com.habitztrackz.app.MEAL_MISSING"
         const val EXTRA_EXERCISE = "exercise"
     }
 
@@ -231,6 +285,7 @@ class ToolReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var notifications: AppNotifications
     @Inject lateinit var scheduler: ToolReminderScheduler
     @Inject lateinit var restTimer: RestTimer
+    @Inject lateinit var coach: CoachRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
@@ -247,6 +302,25 @@ class ToolReminderReceiver : BroadcastReceiver() {
                         val today = LocalDate.now().toString()
                         if (db.surplusDao().getAllWeights().none { it.dateIso == today }) notifications.showWeighInReminder()
                         scheduler.scheduleWeighIn()
+                    }
+                    ACTION_FOOD_SHORT -> {
+                        val food = db.surplusDao().getFood(LocalDate.now().toString())
+                        val total = food.totals()
+                        // Without a plan there is no target, so there is nothing to compare with.
+                        db.surplusDao().getProfile()?.let { SurplusMath.plan(it, coach.getPlan()?.nutrition) }?.let { plan ->
+                            val kcal = plan.target - total.calories
+                            val protein = plan.proteinG - total.proteinG
+                            NutritionCoach.eveningFix(kcal, protein, food.any { it.name.contains("soya", ignoreCase = true) })
+                                ?.let { notifications.showFoodShort(kcal, protein, it) }
+                        }
+                        scheduler.scheduleFoodChecks()
+                    }
+                    ACTION_MEAL_MISSING -> {
+                        val food = db.surplusDao().getFood(LocalDate.now().toString())
+                        val wanted = MealType.MAIN + listOfNotNull(MealType.SHAKE.takeIf { coach.getPlan()?.nutrition?.shake != null })
+                        val missing = wanted.filter { m -> food.none { it.meal == m.name } }
+                        if (missing.isNotEmpty()) notifications.showMealMissing(missing.map { it.label.lowercase() })
+                        scheduler.scheduleFoodChecks()
                     }
                     ACTION_REST_DONE -> {
                         restTimer.finished()

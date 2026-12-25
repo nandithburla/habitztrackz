@@ -357,32 +357,67 @@ def _tidy_workout(draft: WorkoutDraft, split: Any) -> None:
 _SAME_AGAIN = re.compile(r"\b(same|also|both|again|too|twice|every|each|repeat|as well)\b", re.IGNORECASE)
 
 
-def _tidy_meals(raw: Any, has_shake: bool) -> Any:
+_SHAKE_NAME = re.compile(r"^(my |the |a )?(half |full |daily |protein )*shake$")
+
+
+def _shake_portion(item: dict, shake: dict) -> float:
+    """How much of the shake a food entry is, from its calories."""
+    try:
+        share = round(float(item.get("calories")) / float(shake.get("calories")) * 4) / 4
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return 1
+    return min(max(share, 0.25), 2)
+
+
+def _tidy_meals(raw: Any, shake: Any) -> Any:
     """The shake is not a meal, and an entry without food is nothing. Runs before validation."""
     if not isinstance(raw, dict) or not isinstance(raw.get("meals"), list):
         return raw
+    shake = shake if isinstance(shake, dict) else None
+    own_name = str((shake or {}).get("name", "")).strip().lower()
+
+    def is_shake(item: Any) -> bool:
+        name = str(item.get("name", "")).strip().lower() if isinstance(item, dict) else ""
+        return bool(shake and name and (name == own_name or _SHAKE_NAME.match(name)))
+
     meals = []
     for entry in raw["meals"]:
         if not isinstance(entry, dict):
             continue
-        if has_shake and str(entry.get("meal", "")).strip().upper() == "SHAKE":
+        items = entry.get("items") if isinstance(entry.get("items"), list) else []
+        if shake and str(entry.get("meal", "")).strip().upper() == "SHAKE":
             if not raw.get("shake"):
-                raw["shake"] = {"date": entry.get("date") or "", "portion": 1}
-        elif entry.get("items"):
-            meals.append(entry)
+                portion = _shake_portion(items[0], shake) if items and isinstance(items[0], dict) else 1
+                raw["shake"] = {"date": entry.get("date") or "", "portion": portion}
+            continue
+        for item in filter(is_shake, items):
+            if not raw.get("shake"):
+                raw["shake"] = {"date": entry.get("date") or "", "portion": _shake_portion(item, shake)}
+        food = [i for i in items if not is_shake(i)]
+        if food:
+            meals.append({**entry, "items": food})
     return {**raw, "meals": meals}
 
 
 def _drop_copies(draft: NutritionDraft, said: str) -> None:
-    """Models sometimes log one meal twice, under another day or meal. Keep the first unless the user asked for both."""
+    """
+    Models sometimes log one meal twice, or part of it again under another day or meal. A meal the user never named
+    that only repeats food of another one is dropped, unless the user asked for the same again.
+    """
     if _SAME_AGAIN.search(said):
         return
-    seen, kept = set(), []
-    for entry in draft.meals:
-        key = tuple((i.name.lower(), i.calories) for i in entry.items)
-        if key not in seen:
-            seen.add(key)
-            kept.append(entry)
+    said = said.lower()
+
+    def foods(entry: MealEntry) -> set:
+        return {(i.name.lower(), i.calories) for i in entry.items}
+
+    kept = list(draft.meals)
+    for entry in reversed(draft.meals):
+        others = [o for o in kept if o is not entry]
+        repeats = any(foods(entry) <= foods(o) for o in others)
+        twice = any(foods(entry) == foods(o) and (entry.date, entry.meal) == (o.date, o.meal) for o in others)
+        if twice or (repeats and entry.meal.lower() not in said):
+            kept = others
     draft.meals = kept
 
 
@@ -467,18 +502,21 @@ def nutrition(body: NutritionRequest, request: Request, response: Response) -> N
     if not raw_draft:
         return NutritionResponse(reply=_reply_text(data, UNREADABLE))
     try:
-        draft = NutritionDraft.model_validate(_tidy_meals(raw_draft, "shake" in body.context.data))
+        draft = NutritionDraft.model_validate(_tidy_meals(raw_draft, body.context.data.get("shake")))
     except ValidationError as exc:
         _rejected("nutrition", exc, response)
         return NutritionResponse(reply=UNREADABLE)
 
     today = body.context.today
+    said = " ".join(m.content for m in body.messages if m.role == "user")
     if "shake" not in body.context.data:
         draft.shake = None
+    elif draft.shake and "creatine" not in said.lower():
+        draft.shake.creatine = True  # it goes with the shake unless the user says otherwise
     for entry in [*draft.meals, draft.shake, draft.weight]:
         if entry is not None:
             entry.date = _clean_date(entry.date, today)
-    _drop_copies(draft, " ".join(m.content for m in body.messages if m.role == "user"))
+    _drop_copies(draft, said)
     if body.image_jpeg_base64 is None:
         draft.photo_check = ""
     if not (draft.meals or draft.shake or draft.weight or draft.saved_foods):

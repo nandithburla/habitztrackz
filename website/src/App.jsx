@@ -115,7 +115,7 @@ function HomePage({ navigate, latest }) {
           <div className="pill">Android 9.0+ · 3 apps in one · Offline-First · Zero Accounts</div>
           <h1>Momentum, crafted calmly on your device.</h1>
           <p className="lead">
-            HabitzTrackz is three apps in one: a habit tracker, a calorie surplus calculator and a workout tracker.
+            HabitzTrackz is three apps in one: a habit tracker, a nutrition tracker and a workout tracker.
             Switch between them from the top of the screen. No mandatory registration, no cloud lock-in, no clutter—just
             fast, reliable daily progress.
           </p>
@@ -174,12 +174,12 @@ function HomePage({ navigate, latest }) {
             <p>Daily habits, schedule-aware streaks, reminders and full-screen alarms, calendar, insights and a voice assistant.</p>
           </div>
           <div className="card">
-            <h3>🍽️ Surplus calculator</h3>
-            <p>Your daily calories for gaining weight, from your age, height, weight and activity, with protein, carbs and fat targets. Log food and morning weight and see if you&apos;re on track.</p>
+            <h3>🍽️ Nutrition</h3>
+            <p>Daily calorie and protein targets, calculated or your own. Send a photo of your plate and the assistant works out the calories; you check and save. Log your weight and see if you&apos;re on track.</p>
           </div>
           <div className="card">
             <h3>🏋️ Workout tracker</h3>
-            <p>A ready Push / Pull / Legs / Upper / Lower split. Log sets, reps and weight, see last time&apos;s numbers, personal bests, a rest timer and workout-day reminders.</p>
+            <p>A ready Push / Pull / Legs / Upper / Lower split you can edit. Log sets or paste your gym notes, and see last time&apos;s numbers, personal bests and which lifts are ready for more weight.</p>
           </div>
         </div>
         <p className="lead" style={{ marginTop: '1rem' }}>
@@ -240,10 +240,12 @@ function AboutPage() {
 
 function FeaturesPage() {
   const items = [
-    ['Three Apps in One', 'Habit tracker, Surplus calculator and Workout tracker. Tap the app name at the top to switch; each keeps its own tabs and notifications.'],
-    ['Surplus Calculator', 'Daily calories (Mifflin-St Jeor) for maintaining, lean bulking or bulking, protein/carbs/fat targets, food and weigh-in logging, and weekly trend advice.'],
+    ['Three Apps in One', 'Habit tracker, Nutrition and Workout tracker. Tap the app name at the top to switch; each keeps its own tabs and notifications.'],
+    ['Nutrition', 'Daily calories (Mifflin-St Jeor) or your own targets, protein/carbs/fat, meals, food and weigh-in logging, and weekly advice you can accept or ignore.'],
+    ['Nutrition Assistant', 'Send a meal photo, a menu or plain text. It estimates calories and protein and tells you when the photo does not match the amounts you wrote. Nothing is saved until you tap Save.'],
     ['Workout Tracker', 'Push / Pull / Legs / Upper / Lower split you can edit, set-by-set logging, last-time numbers, personal bests, rest timer and workout-day reminders.'],
-    ['Voice & Chat Assistant', 'Say or type "remind me to drink water at 8 AM". The assistant asks only for the habit name and reminder time, then sets everything up. Customize colour, icon and more later.'],
+    ['Workout Assistant', 'Paste your gym notes and get clean sets, with left/right sides and drop sets understood. See weekly sets per muscle and when to go heavier.'],
+    ['Habit Assistant', 'Say or type "remind me to drink water at 8 AM". The assistant asks only for the habit name and reminder time, then sets everything up. Customize colour, icon and more later.'],
     ['5 Habit Types', 'Yes/No, measurable targets, timed durations, quit habits and daily limits.'],
     ['Flexible Schedules', 'Every day, chosen weekdays, weekly targets, intervals or specific dates. Changing a target never rewrites your past history.'],
     ['Reminders & Alarms', 'Several reminders per habit, alarm-style alerts, snooze, quiet hours, and automatic cancellation once you are done.'],
@@ -515,15 +517,16 @@ function PrivacyPage() {
       <div className="pill">Privacy Policy</div>
       <h1>Privacy Policy</h1>
       <div className="card" style={{ display: 'grid', gap: 14 }}>
-        <p><strong>Effective date:</strong> 11 December 2026</p>
+        <p><strong>Effective date:</strong> 25 December 2026</p>
         <p><strong>1. Offline-first personal storage:</strong> HabitzTrackz stores habit names, schedules, check-ins, streaks, analytics, journal entries, moods, tags and photos only on your Android device, in app-private storage. We do not collect, transmit or sell personal habit data.</p>
         <p><strong>2. No accounts, ads or telemetry:</strong> HabitzTrackz needs no account, email address, Google sign-in, advertising identifier, analytics or crash-reporting SDK.</p>
         <p><strong>3. Optional social challenges:</strong> These are used only if you create or join one. The app then sends the challenge title and dates, the display name you choose, and one progress percentage (0–100%) per day to the HabitzTrackz challenge server. Habit names, history, notes, journals and photos are never sent. Your access is a random token. The server stores only a one-way hash of it, and the app keeps the token encrypted with the Android Keystore. Challenge data is deleted 7 days after a challenge ends. The server sees your IP address while handling each request and briefly holds it in memory for abuse rate-limiting. It is never stored in the database.</p>
-        <p><strong>4. Optional AI assistant:</strong> Used only if you open it and agree. Each request sends your messages, your device&apos;s local date and time, and the names and internal IDs of your habits to the HabitzTrackz server, which forwards them to an AI model through OpenRouter to understand your request. The reply comes back to your phone, which makes any change locally. HabitzTrackz does not store or log the content. OpenRouter and the model provider handle it under their own policies, so avoid sharing sensitive information. History, notes, journal and photos are never sent. The server briefly holds your IP address in memory for rate-limiting.</p>
-        <p><strong>5. Update checks:</strong> The app can check for new versions. It downloads a public version file from GitHub Releases, which sends no personal data. You can turn automatic checks off in <em>Settings › About &amp; updates</em>. Downloads come from GitHub, which handles requests under its own privacy policy.</p>
-        <p><strong>6. Backups:</strong> Automatic local backups stay in app-private storage, and Android deletes them if you uninstall the app or clear its data. Backups copied to a folder you choose are always encrypted with a password you set (AES-256-GCM). Manual exports are written only where you choose.</p>
-        <p><strong>7. Service providers:</strong> The website is hosted on Vercel, the server on Render and its database on Neon. Assistant requests are processed through OpenRouter. These providers process connection data such as IP addresses to deliver their services.</p>
-        <p><strong>8. Contact:</strong> See the Contact page.</p>
+        <p><strong>4. Optional habit assistant:</strong> Used only if you open it and agree. Each request sends your messages, your device&apos;s local date and time, and the names and internal IDs of your habits to the HabitzTrackz server, which forwards them to an AI model through OpenRouter to understand your request. The reply comes back to your phone, which makes any change locally. HabitzTrackz does not store or log the content. OpenRouter and the model provider handle it under their own policies, so avoid sharing sensitive information. This assistant never sends history, notes, journal or photos. The server briefly holds your IP address in memory for rate-limiting.</p>
+        <p><strong>5. Optional Nutrition and Workout assistants:</strong> Each is used only if you open it and agree. Nutrition sends your messages, the meal photos you attach, your local date and time, your targets, today&apos;s and yesterday&apos;s food, average weight, saved foods and plan notes. Workout sends your messages, local date and time, split, recent and best sets and plan notes. They go to the HabitzTrackz server, which forwards them to an AI model through OpenRouter. HabitzTrackz does not store or log the content, but the free model provider may keep it under its own policy, so photograph only your food and leave out personal details.</p>
+        <p><strong>6. Update checks:</strong> The app can check for new versions. It downloads a public version file from GitHub Releases, which sends no personal data. You can turn automatic checks off in <em>Settings › About &amp; updates</em>. Downloads come from GitHub, which handles requests under its own privacy policy.</p>
+        <p><strong>7. Backups:</strong> Automatic local backups stay in app-private storage, and Android deletes them if you uninstall the app or clear its data. Backups copied to a folder you choose are always encrypted with a password you set (AES-256-GCM). Manual exports are written only where you choose.</p>
+        <p><strong>8. Service providers:</strong> The website is hosted on Vercel, the server on Render and its database on Neon. Assistant requests are processed through OpenRouter. These providers process connection data such as IP addresses to deliver their services.</p>
+        <p><strong>9. Contact:</strong> See the Contact page.</p>
       </div>
     </section>
   )
@@ -538,7 +541,7 @@ function TermsPage() {
         <p><strong>1. APK Distribution:</strong> HabitzTrackz is distributed as a signed Android APK through its official GitHub Releases page, linked from this website. Updates are never installed silently and always require explicit user confirmation.</p>
         <p><strong>2. Your data:</strong> Your habits are stored only on your phone, so keep a backup before you uninstall the app, clear its data or switch phones.</p>
         <p><strong>3. Social challenges:</strong> Progress in online challenges is self-reported and not verified.</p>
-        <p><strong>4. AI assistant:</strong> Replies are generated by an AI model and can be wrong. Check habits and reminders it creates. The assistant has daily usage limits and may be unavailable at times.</p>
+        <p><strong>4. AI assistants:</strong> Replies are generated by an AI model and can be wrong. Calories and protein are estimates, and nothing in the app is medical advice. Check everything before you save it. The assistants have daily usage limits and may be unavailable at times.</p>
         <p><strong>5. Notifications &amp; Alarms:</strong> Reminder delivery relies on Android system permissions and device power management. Exact alarm delivery cannot be guaranteed across all OEM battery optimization modes.</p>
       </div>
     </section>

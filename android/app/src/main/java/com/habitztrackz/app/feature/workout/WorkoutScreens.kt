@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -44,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +78,7 @@ import com.habitztrackz.app.core.components.EmptyStateCard
 import com.habitztrackz.app.core.components.HabitzCard
 import com.habitztrackz.app.data.local.tools.WorkoutDayEntity
 import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
+import com.habitztrackz.app.feature.coach.rememberPlanImporter
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.Instant
@@ -96,9 +100,13 @@ private fun WorkoutScaffold(
     title: String,
     onOpenSettings: () -> Unit,
     actions: @Composable () -> Unit = {},
+    fab: @Composable () -> Unit = {},
+    snackbar: SnackbarHostState? = null,
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
+        floatingActionButton = fab,
+        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -119,9 +127,11 @@ private fun WorkoutScaffold(
 fun WorkoutTodayScreen(
     onOpenSession: (Long) -> Unit,
     onOpenSplit: () -> Unit,
+    onOpenAssistant: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: WorkoutViewModel = hiltViewModel()
 ) {
+    val lastWeights by viewModel.lastWeights.collectAsStateWithLifecycle()
     val days by viewModel.days.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val reminder by viewModel.reminder.collectAsStateWithLifecycle()
@@ -130,10 +140,21 @@ fun WorkoutTodayScreen(
     val active = sessions.firstOrNull { it.session.finishedAtEpochMs == null }
     val doneToday = sessions.filter { it.session.dateIso == viewModel.today.toString() && it.session.finishedAtEpochMs != null }
 
-    WorkoutScaffold("Today's workout", onOpenSettings) { pad ->
+    WorkoutScaffold(
+        "Today's workout",
+        onOpenSettings,
+        fab = {
+            SmallFloatingActionButton(
+                onClick = onOpenAssistant,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            ) { Icon(Icons.Rounded.AutoAwesome, contentDescription = "Workout assistant") }
+        }
+    ) { pad ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(16.dp),
+            // Room for the button, so it never covers the last card.
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (active != null) {
@@ -168,7 +189,8 @@ fun WorkoutTodayScreen(
                         Spacer(Modifier.height(6.dp))
                         todayPlan.exercises.forEach { e ->
                             Text(
-                                "• ${e.name} · ${e.targetSets} × ${e.targetReps}",
+                                "• ${e.name} · ${e.targetSets} × ${e.targetReps}" +
+                                    (lastWeights[e.name.trim().lowercase()].orEmpty().ifBlank { e.startWeight }.let { if (it.isBlank()) "" else " · $it" }),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -277,14 +299,18 @@ fun WorkoutSplitScreen(onOpenSettings: () -> Unit, viewModel: WorkoutViewModel =
     var deletingDay by remember { mutableStateOf<WorkoutDayEntity?>(null) }
     var addingDay by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val importPlan = rememberPlanImporter(onMessage = { snackbar.showSnackbar(it) })
 
     WorkoutScaffold(
         "Your split",
         onOpenSettings,
+        snackbar = snackbar,
         actions = {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Add a day") }, onClick = { menu = false; addingDay = true })
+                DropdownMenuItem(text = { Text("Import my plan") }, onClick = { menu = false; importPlan() })
                 DropdownMenuItem(text = { Text("Add the PPLUL days again") }, onClick = { menu = false; viewModel.restorePpl() })
             }
         }
@@ -296,7 +322,7 @@ fun WorkoutSplitScreen(onOpenSettings: () -> Unit, viewModel: WorkoutViewModel =
         ) {
             item {
                 Text(
-                    "Push · Pull · Legs · Upper · Lower. Tap the weekdays to choose when you train each day.",
+                    "Tap the weekdays to choose when you train each day.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -334,7 +360,8 @@ fun WorkoutSplitScreen(onOpenSettings: () -> Unit, viewModel: WorkoutViewModel =
                             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                                 Text(e.name, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "${e.targetSets} sets × ${e.targetReps} · rest ${restText(e.restSeconds)}",
+                                    "${e.targetSets} sets × ${e.targetReps} · rest ${restText(e.restSeconds)}" +
+                                        if (e.muscles.isBlank()) "" else " · ${e.muscles.replace(",", ", ")}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -448,6 +475,8 @@ private fun ExerciseDialog(
 fun WorkoutHistoryScreen(onOpenSession: (Long) -> Unit, onOpenSettings: () -> Unit, viewModel: WorkoutViewModel = hiltViewModel()) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val bests by viewModel.personalBests.collectAsStateWithLifecycle()
+    val weekSets by viewModel.weekSets.collectAsStateWithLifecycle()
+    val nextSteps by viewModel.nextSteps.collectAsStateWithLifecycle()
     var showAllBests by rememberSaveable { mutableStateOf(false) }
     val dateFormat = remember { DateTimeFormatter.ofPattern("EEE, d MMM") }
 
@@ -466,6 +495,8 @@ fun WorkoutHistoryScreen(onOpenSession: (Long) -> Unit, onOpenSettings: () -> Un
                     )
                 }
             }
+            if (weekSets.isNotEmpty()) item { WeekSetsCard(weekSets) }
+            if (nextSteps.isNotEmpty()) item { NextStepsCard(nextSteps) }
             if (bests.isNotEmpty()) {
                 item {
                     HabitzCard {
@@ -480,7 +511,7 @@ fun WorkoutHistoryScreen(onOpenSession: (Long) -> Unit, onOpenSettings: () -> Un
                                 Column(Modifier.weight(1f)) {
                                     Text(pb.exercise, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Heaviest ${WorkoutMath.setText(pb.heaviestKg, pb.heaviestReps)} · ${pb.totalSets} sets",
+                                        "Best ${pb.heaviestText} · ${pb.totalSets} sets",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -506,14 +537,20 @@ fun WorkoutHistoryScreen(onOpenSession: (Long) -> Unit, onOpenSettings: () -> Un
                         Column(Modifier.weight(1f)) {
                             Text(s.session.dayName, style = MaterialTheme.typography.titleMedium)
                             val date = runCatching { LocalDate.parse(s.session.dateIso).format(dateFormat) }.getOrDefault(s.session.dateIso)
-                            val minutes = s.session.finishedAtEpochMs?.let { ((it - s.session.startedAtEpochMs) / 60_000).coerceAtLeast(1) }
+                            // A workout logged afterwards by the assistant has no duration.
+                            val time = when (val end = s.session.finishedAtEpochMs) {
+                                null -> "in progress"
+                                s.session.startedAtEpochMs -> null
+                                else -> "${((end - s.session.startedAtEpochMs) / 60_000).coerceAtLeast(1)} min"
+                            }
                             Text(
-                                listOfNotNull(date, minutes?.let { "$it min" } ?: "in progress", "${s.setCount} sets",
+                                listOfNotNull(date, time, "${s.setCount} sets",
                                     if (s.volumeKg > 0) "${WorkoutMath.formatKg(Math.round(s.volumeKg).toDouble())} kg lifted" else null
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (s.session.note.isNotBlank()) Text("“${s.session.note}”", style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { viewModel.deleteSession(s.session.id) }) {
                             Icon(Icons.Rounded.Delete, contentDescription = "Delete ${s.session.dayName} workout")
@@ -521,6 +558,54 @@ fun WorkoutHistoryScreen(onOpenSession: (Long) -> Unit, onOpenSettings: () -> Un
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WeekSetsCard(weekSets: List<MuscleSets>) {
+    HabitzCard {
+        Text("Sets this week", style = MaterialTheme.typography.titleMedium)
+        weekSets.forEach { m ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(m.muscle.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(96.dp))
+                LinearProgressIndicator(
+                    progress = { (m.done.toFloat() / m.target.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    color = accent,
+                    strokeCap = StrokeCap.Round,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${m.done} / ${m.target}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (m.done >= m.target) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(64.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextStepsCard(steps: List<WorkoutMath.NextStep>) {
+    val ready = steps.filter { it.kind == WorkoutMath.NextStepKind.INCREASE }
+    val stuck = steps.filter { it.kind == WorkoutMath.NextStepKind.STUCK }
+    HabitzCard {
+        if (ready.isNotEmpty()) {
+            Text("Go heavier next time", style = MaterialTheme.typography.titleMedium, color = accent)
+            ready.forEach { s ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(s.exercise, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(s.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (stuck.isNotEmpty()) {
+            if (ready.isNotEmpty()) Spacer(Modifier.height(10.dp))
+            Text("No progress lately", style = MaterialTheme.typography.titleMedium)
+            Text(stuck.joinToString(", ") { it.exercise }, style = MaterialTheme.typography.bodyMedium)
+            Text(stuck.first().text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -551,7 +636,8 @@ fun WorkoutSessionScreen(onBack: () -> Unit, viewModel: WorkoutSessionViewModel 
                         session?.let { s ->
                             val started = Instant.ofEpochMilli(s.startedAtEpochMs).atZone(ZoneId.systemDefault())
                             Text(
-                                (if (finished) "Finished · " else "Started ") + started.format(DateTimeFormatter.ofPattern("d MMM, HH:mm")),
+                                (if (finished) "Finished · " else "Started ") +
+                                    started.format(DateTimeFormatter.ofPattern(if (s.finishedAtEpochMs == s.startedAtEpochMs) "EEE, d MMM" else "d MMM, HH:mm")),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -580,6 +666,9 @@ fun WorkoutSessionScreen(onBack: () -> Unit, viewModel: WorkoutSessionViewModel 
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            session?.note?.takeIf { it.isNotBlank() }?.let { note ->
+                item { HabitzCard { Text("“$note”", style = MaterialTheme.typography.bodyMedium) } }
+            }
             items(exercises, key = { it.name.lowercase() }) { ex ->
                 ExerciseLogCard(ex, onLog = { w, r -> viewModel.logSet(ex, w, r) }, onDeleteSet = viewModel::deleteSet)
             }
@@ -613,9 +702,12 @@ fun WorkoutSessionScreen(onBack: () -> Unit, viewModel: WorkoutSessionViewModel 
 }
 
 @Composable
-private fun ExerciseLogCard(ex: SessionExercise, onLog: (Double, Int) -> Unit, onDeleteSet: (Long) -> Unit) {
+private fun ExerciseLogCard(ex: SessionExercise, onLog: (String, Int) -> Unit, onDeleteSet: (Long) -> Unit) {
     val lastUsed = ex.sets.lastOrNull() ?: ex.lastTime.lastOrNull()
-    var weight by remember(ex.name, ex.sets.size) { mutableStateOf(lastUsed?.weightKg?.let { WorkoutMath.formatKg(it) }.orEmpty()) }
+    val lastLoad = lastUsed?.let { WorkoutMath.loadOf(it) } ?: ex.plan?.startWeight?.takeIf { it.isNotBlank() }?.let { WorkoutMath.parseLoad(it) }
+    var weight by remember(ex.name, ex.sets.size, lastLoad) { mutableStateOf(lastLoad?.takeIf { it.value > 0 }?.let { WorkoutMath.formatKg(it.value) }.orEmpty()) }
+    var tiles by remember(ex.name, ex.sets.size, lastLoad) { mutableStateOf(lastLoad?.unit == WorkoutMath.LoadUnit.LEVEL) }
+    val setsDone = WorkoutMath.countSets(ex.sets)
     var reps by remember(ex.name, ex.sets.size) { mutableStateOf(lastUsed?.reps?.toString().orEmpty()) }
     val target = ex.plan?.targetSets
     HabitzCard {
@@ -632,15 +724,15 @@ private fun ExerciseLogCard(ex: SessionExercise, onLog: (Double, Int) -> Unit, o
             }
             if (target != null) {
                 Text(
-                    "${ex.sets.size}/$target",
+                    "$setsDone/$target",
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (ex.sets.size >= target) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (setsDone >= target) accent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         if (ex.lastTime.isNotEmpty()) {
             Text(
-                "Last time: " + ex.lastTime.joinToString(", ") { WorkoutMath.setText(it.weightKg, it.reps) },
+                "Last time: " + ex.lastTime.joinToString(", ") { WorkoutMath.setText(it) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -648,22 +740,28 @@ private fun ExerciseLogCard(ex: SessionExercise, onLog: (Double, Int) -> Unit, o
         }
         ex.sets.forEachIndexed { i, s ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Set ${i + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(56.dp))
-                Text(WorkoutMath.setText(s.weightKg, s.reps), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(if (s.isDrop || (s.side == "L" && ex.sets.getOrNull(i - 1)?.setNumber == s.setNumber)) "" else "Set ${s.setNumber}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(56.dp))
+                Text(WorkoutMath.setText(s), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 if (s.id in ex.recordSetIds) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = "Personal best", tint = accent)
                 }
-                IconButton(onClick = { onDeleteSet(s.id) }) { Icon(Icons.Rounded.Close, contentDescription = "Delete set ${i + 1}") }
+                IconButton(onClick = { onDeleteSet(s.id) }) { Icon(Icons.Rounded.Close, contentDescription = "Delete set ${s.setNumber}") }
             }
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(weight, { weight = it }, "Weight", Modifier.weight(1f), suffix = "kg")
+            NumberField(weight, { weight = it }, "Weight", Modifier.weight(1f), decimal = !tiles, suffix = if (tiles) "tile" else "kg")
             NumberField(reps, { reps = it }, "Reps", Modifier.weight(0.8f), decimal = false)
             FilledTonalButton(
-                onClick = { onLog(weight.toDoubleOrNull() ?: 0.0, reps.toIntOrNull() ?: 0) },
+                onClick = {
+                    val step = weight.toDoubleOrNull() ?: 0.0
+                    onLog(if (tiles && step >= 1) WorkoutMath.levelText(step.toInt()) else if (step > 0) WorkoutMath.formatKg(step) else "", reps.toIntOrNull() ?: 0)
+                },
                 enabled = (reps.toIntOrNull() ?: 0) > 0
             ) { Text("Log") }
+        }
+        TextButton(onClick = { tiles = !tiles; if (tiles) weight = weight.substringBefore('.') }) {
+            Text(if (tiles) "Use kg" else "Use machine tiles")
         }
     }
 }

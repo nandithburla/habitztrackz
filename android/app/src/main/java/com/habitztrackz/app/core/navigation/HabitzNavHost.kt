@@ -50,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.habitztrackz.app.feature.assistant.AssistantScreen
+import com.habitztrackz.app.feature.coach.CoachAssistantScreen
 import com.habitztrackz.app.feature.achievements.AchievementsScreen
 import com.habitztrackz.app.feature.analytics.AnalyticsScreen
 import com.habitztrackz.app.feature.calendar.CalendarScreen
@@ -93,6 +94,8 @@ object Routes {
     const val WORKOUT_SPLIT = "workout/split"
     const val WORKOUT_HISTORY = "workout/history"
     const val WORKOUT_SESSION = "workout/session/{sessionId}"
+    const val SURPLUS_ASSISTANT = "surplus/assistant?app={app}"
+    const val WORKOUT_ASSISTANT = "workout/assistant?app={app}"
 }
 
 private data class BottomNavTab(
@@ -330,6 +333,7 @@ fun HabitzRootScaffold(
             composable(Routes.SURPLUS_TODAY) {
                 SurplusTodayScreen(
                     onOpenPlan = { switchTab(navController, Routes.SURPLUS_PLAN) },
+                    onOpenAssistant = { navController.navigate("surplus/assistant?app=surplus") },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
@@ -343,6 +347,7 @@ fun HabitzRootScaffold(
                 WorkoutTodayScreen(
                     onOpenSession = { id -> navController.navigate("workout/session/$id") },
                     onOpenSplit = { switchTab(navController, Routes.WORKOUT_SPLIT) },
+                    onOpenAssistant = { navController.navigate("workout/assistant?app=workout") },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
@@ -360,6 +365,12 @@ fun HabitzRootScaffold(
                 arguments = listOf(navArgument("sessionId") { type = NavType.LongType })
             ) {
                 WorkoutSessionScreen(onBack = { navController.popBackStack() })
+            }
+
+            listOf(Routes.SURPLUS_ASSISTANT to AppSpace.SURPLUS, Routes.WORKOUT_ASSISTANT to AppSpace.WORKOUT).forEach { (route, app) ->
+                composable(route, arguments = listOf(navArgument("app") { type = NavType.StringType; defaultValue = app.id })) {
+                    CoachAssistantScreen(onBack = { navController.popBackStack() })
+                }
             }
 
             composable(Routes.SETTINGS) {

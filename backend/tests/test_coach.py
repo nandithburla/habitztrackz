@@ -251,3 +251,40 @@ def test_invented_copies_and_shake_meals(client, openrouter):  # noqa: F811
     assert out["shake"] == {"date": "2026-12-25", "portion": 1, "creatine": True}
     both = _post(client, "nutrition", text="rajma yesterday and the same for lunch today", data=shake).json()["draft"]
     assert len(both["meals"]) == 2
+
+
+def test_half_shake_is_counted_once(client, openrouter):  # noqa: F811
+    """What the live model really answered: the shake also as a snack, and part of yesterday's dinner as lunch."""
+    rice = {"name": "Rice", "calories": 325}
+    snack = {
+        "date": "2026-12-25",
+        "meal": "SNACK",
+        "items": [{"name": "Daily shake", "amount": "0.5", "calories": 502.5}],
+    }
+    meals = [
+        snack,
+        {"date": "2026-12-24", "meal": "DINNER", "items": [{"name": "Rajma", "calories": 200}, rice]},
+        {"date": "2026-12-25", "meal": "LUNCH", "items": [rice]},
+    ]
+    shake = {"date": "2026-12-25", "portion": 0.5, "creatine": False}
+    data = {"shake": {"name": "Daily shake", "calories": 1005}}
+    openrouter.responses[KEYS[0]] = [
+        _openrouter_ok({"reply": "Ok", "draft": {"meals": meals, "shake": shake}}),
+        _openrouter_ok({"reply": "Ok", "draft": {"meals": [snack]}}),
+        _openrouter_ok({"reply": "Ok", "draft": {"shake": shake}}),
+    ]
+    out = _post(client, "nutrition", text="half shake, yesterday dinner rajma chawal", data=data).json()["draft"]
+    assert [m["meal"] for m in out["meals"]] == ["DINNER"]
+    assert out["shake"] == {"date": "2026-12-25", "portion": 0.5, "creatine": True}
+    only = _post(client, "nutrition", text="half shake", data=data).json()["draft"]
+    assert (only["meals"], only["shake"]["portion"]) == ([], 0.5)
+    without = _post(client, "nutrition", text="half shake, no creatine", data=data).json()["draft"]
+    assert without["shake"]["creatine"] is False
+
+
+def test_same_food_in_two_named_meals_is_kept(client, openrouter):  # noqa: F811
+    roti = [{"name": "Roti", "calories": 200}]
+    meals = [{"date": "2026-12-25", "meal": m, "items": roti} for m in ("BREAKFAST", "LUNCH", "LUNCH")]
+    openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Ok", "draft": {"meals": meals}})]
+    out = _post(client, "nutrition", text="breakfast 2 roti, lunch 2 roti").json()["draft"]
+    assert [m["meal"] for m in out["meals"]] == ["BREAKFAST", "LUNCH"]

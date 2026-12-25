@@ -88,8 +88,8 @@ object AppModules {
         retrofit.newBuilder()
             .client(
                 okHttpClient.newBuilder()
-                    .readTimeout(75, TimeUnit.SECONDS)
-                    .callTimeout(90, TimeUnit.SECONDS)
+                    .readTimeout(100, TimeUnit.SECONDS)
+                    .callTimeout(120, TimeUnit.SECONDS)
                     .build()
             )
             .build()

@@ -1,5 +1,6 @@
 package com.habitztrackz.app.feature.surplus
 
+import com.habitztrackz.app.data.coach.NutritionPlan
 import com.habitztrackz.app.data.local.tools.BodyWeightEntity
 import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
 import java.time.LocalDate
@@ -70,6 +71,22 @@ object SurplusMath {
             proteinG = protein,
             fatG = fat,
             carbsG = carbs,
+            weeklyGainKg = surplus * 7 / KCAL_PER_KG
+        )
+    }
+
+    /** The user's own fixed targets when a plan was imported, otherwise the calculated ones. */
+    fun plan(p: SurplusProfileEntity, own: NutritionPlan?): SurplusPlan {
+        val calculated = plan(p)
+        if (own == null) return calculated
+        val fat = own.fatG.takeIf { it > 0 } ?: (own.calories * 0.25 / 9).roundToInt()
+        val surplus = own.calories - calculated.maintenance
+        return calculated.copy(
+            surplus = surplus,
+            target = own.calories,
+            proteinG = own.proteinG,
+            fatG = fat,
+            carbsG = own.carbsG.takeIf { it > 0 } ?: ((own.calories - own.proteinG * 4 - fat * 9) / 4.0).roundToInt().coerceAtLeast(0),
             weeklyGainKg = surplus * 7 / KCAL_PER_KG
         )
     }

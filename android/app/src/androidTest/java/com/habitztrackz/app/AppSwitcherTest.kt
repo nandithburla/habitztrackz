@@ -32,14 +32,14 @@ class AppSwitcherTest {
         compose.onNodeWithText("Habit tracker").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Switch app. Current app: Habit tracker").performClick()
-        compose.onNodeWithText("Surplus calculator").assertIsDisplayed()
+        compose.onNodeWithText("Nutrition").assertIsDisplayed()
         compose.onNodeWithText("Workout tracker").performClick()
         compose.waitForIdle()
         assertEquals(AppSpace.WORKOUT, current)
         compose.onNodeWithText("Workout tracker").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Switch app. Current app: Workout tracker").performClick()
-        compose.onNodeWithText("Surplus calculator").performClick()
+        compose.onNodeWithText("Nutrition").performClick()
         compose.waitForIdle()
         assertEquals(AppSpace.SURPLUS, current)
     }

@@ -1,5 +1,6 @@
 package com.habitztrackz.app.data.local.tools
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -14,7 +15,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
-// ---------------------------------------------------------------- Surplus calculator
+// ---------------------------------------------------------------- Nutrition (called "Surplus calculator" before v1.5)
 
 /** The single saved calorie plan (id is always 1). */
 @Serializable
@@ -41,7 +42,7 @@ data class BodyWeightEntity(
     val updatedAtEpochMs: Long = 0L
 )
 
-/** Something eaten: just calories and protein, optionally named. */
+/** Something eaten. [meal] is a MealType name, or empty when no meal was chosen. */
 @Serializable
 @Entity(tableName = "food_logs", indices = [Index("dateIso")])
 data class FoodLogEntity(
@@ -50,11 +51,67 @@ data class FoodLogEntity(
     val name: String,
     val calories: Int,
     val proteinG: Int,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
+    @ColumnInfo(defaultValue = "") val meal: String = "",
+    @ColumnInfo(defaultValue = "") val amount: String = "",
+    @ColumnInfo(defaultValue = "0") val carbsG: Int = 0,
+    @ColumnInfo(defaultValue = "0") val fatG: Int = 0,
+    @ColumnInfo(defaultValue = "0") val estimated: Boolean = false
 )
+
+/** A food the user asked the assistant to remember, with its usual amount. */
+@Serializable
+@Entity(tableName = "saved_foods")
+data class SavedFoodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amount: String,
+    val calories: Int,
+    val proteinG: Int,
+    val carbsG: Int,
+    val fatG: Int
+)
+
+/** The user's own imported plan (targets, shake, split, habits) as JSON; see CoachPlan. The id is always 1. */
+@Serializable
+@Entity(tableName = "coach_plan")
+data class CoachPlanEntity(@PrimaryKey val id: Int = 1, val json: String, val updatedAtEpochMs: Long = 0L)
 
 @Dao
 interface SurplusDao {
+    @Query("SELECT * FROM coach_plan WHERE id = 1")
+    fun observeCoachPlan(): Flow<CoachPlanEntity?>
+
+    @Query("SELECT * FROM coach_plan WHERE id = 1")
+    suspend fun getCoachPlan(): CoachPlanEntity?
+
+    @Upsert
+    suspend fun upsertCoachPlan(plan: CoachPlanEntity)
+
+    @Query("DELETE FROM coach_plan")
+    suspend fun deleteCoachPlan()
+
+    @Query("SELECT * FROM saved_foods ORDER BY name ASC")
+    fun observeSavedFoods(): Flow<List<SavedFoodEntity>>
+
+    @Query("SELECT * FROM saved_foods ORDER BY name ASC")
+    suspend fun getSavedFoods(): List<SavedFoodEntity>
+
+    @Insert
+    suspend fun insertSavedFood(food: SavedFoodEntity): Long
+
+    @Query("DELETE FROM saved_foods WHERE id = :id")
+    suspend fun deleteSavedFood(id: Long)
+
+    @Query("DELETE FROM saved_foods WHERE name = :name COLLATE NOCASE")
+    suspend fun deleteSavedFoodNamed(name: String)
+
+    @Query("DELETE FROM saved_foods")
+    suspend fun deleteAllSavedFoods()
+
+    @Query("SELECT * FROM food_logs WHERE dateIso = :dateIso ORDER BY createdAtEpochMs ASC")
+    suspend fun getFood(dateIso: String): List<FoodLogEntity>
+
     @Query("SELECT * FROM surplus_profile WHERE id = 1")
     fun observeProfile(): Flow<SurplusProfileEntity?>
 
@@ -123,7 +180,11 @@ data class WorkoutExerciseEntity(
     val targetSets: Int,
     val targetReps: String,
     val restSeconds: Int,
-    val sortOrder: Int
+    val sortOrder: Int,
+    /** Muscles this exercise counts for in the weekly set targets, comma separated (e.g. "lats"). */
+    @ColumnInfo(defaultValue = "") val muscles: String = "",
+    /** Weight to start with, as written ("7th tile"), shown until a workout is logged. */
+    @ColumnInfo(defaultValue = "") val startWeight: String = ""
 )
 
 /** One workout. [finishedAtEpochMs] is null while it is still going. */
@@ -135,7 +196,8 @@ data class WorkoutSessionEntity(
     val dayName: String,
     val dateIso: String,
     val startedAtEpochMs: Long,
-    val finishedAtEpochMs: Long? = null
+    val finishedAtEpochMs: Long? = null,
+    @ColumnInfo(defaultValue = "") val note: String = ""
 )
 
 @Serializable
@@ -151,7 +213,13 @@ data class WorkoutSetEntity(
     val setNumber: Int,
     val weightKg: Double,
     val reps: Int,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
+    /** The weight as written when it is not plain kg ("7th tile", "5 kg plate per side"); empty for plain kg. */
+    @ColumnInfo(defaultValue = "") val weightText: String = "",
+    /** "R" or "L" when each side was logged separately; both rows share one [setNumber]. */
+    @ColumnInfo(defaultValue = "") val side: String = "",
+    /** The lighter part of a drop set; shares its [setNumber] with the first part. */
+    @ColumnInfo(defaultValue = "0") val isDrop: Boolean = false
 )
 
 @Dao
