@@ -55,9 +55,7 @@ class Settings(BaseSettings):
     # Free models, tried in this order by OpenRouter itself; "openrouter/free" picks any available free model.
     openrouter_models: str = "google/gemma-4-31b-it:free,meta/muse-ember-1.1:free,openrouter/free"
     # Free models that can read photos (meal photos in the Nutrition assistant).
-    openrouter_vision_models: str = (
-        "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-26b-a4b-it:free"
-    )
+    openrouter_vision_models: str = "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     assistant_referer: str = "https://habitztrackz.vercel.app"
     assistant_attempt_timeout_seconds: float = 15.0

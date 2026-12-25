@@ -6,6 +6,7 @@ import json
 import httpx
 import pytest
 
+from app import assistant_llm
 from app.config import settings
 from app.routers.coach import _clean_date
 from tests.test_assistant import KEYS, _openrouter_ok, openrouter  # noqa: F401  (fixture)
@@ -121,11 +122,22 @@ def test_cut_off_answer_is_an_error(client, openrouter):  # noqa: F811
     assert _post(client, "nutrition").status_code == 502
 
 
-def test_all_keys_down(client, openrouter):  # noqa: F811
+def test_busy_models_get_a_second_round(client, openrouter, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(assistant_llm, "RETRY_WAIT_SECONDS", 0)
+    for key in KEYS:
+        openrouter.responses[key] = [httpx.Response(429)]
+    openrouter.responses[KEYS[1]] = [httpx.Response(429), _openrouter_ok({"reply": "Check.", "draft": LUNCH})]
+    assert _post(client, "nutrition").json()["draft"]["meals"][0]["meal"] == "LUNCH"
+    assert openrouter.calls == [*KEYS, KEYS[0], KEYS[1]]
+
+
+def test_all_keys_down(client, openrouter, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(assistant_llm, "RETRY_WAIT_SECONDS", 0)
     for key in KEYS:
         openrouter.responses[key] = [httpx.Response(500)]
     r = _post(client, "workout")
     assert r.status_code == 502
+    assert r.headers["X-AI-Status"] == ",".join(["500"] * 8)
     assert not any(key in json.dumps(r.json()) for key in KEYS)
 
 

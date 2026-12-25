@@ -24,11 +24,17 @@ class AssistantNotConfigured(Exception):
 
 
 class AssistantUnavailable(Exception):
-    """Every key failed (or the time budget ran out)."""
+    """Every key failed (or the time budget ran out). [statuses] says how: HTTP codes, or "timeout" / "empty"."""
+
+    def __init__(self, statuses: list[str] | None = None):
+        super().__init__("unavailable")
+        self.statuses = statuses or []
 
 
 # Seconds a key is skipped after a failure that will not fix itself immediately.
 _COOLDOWN_BY_STATUS = {401: 3600, 402: 3600, 403: 3600, 429: 60}
+
+RETRY_WAIT_SECONDS = 2.0
 
 _cooldown_until: dict[int, float] = {}
 _lock = threading.Lock()
@@ -100,8 +106,12 @@ def complete(
     max_tokens: int = 400,
     attempt_timeout: float | None = None,
     total_timeout: float | None = None,
+    passes: int = 1,
 ) -> str:
-    """Return the model's raw text answer, trying each key in order."""
+    """
+    Return the model's raw text answer, trying each key in order. With more [passes] the keys are tried again
+    after a short wait: free models are often busy for only a few seconds.
+    """
     global _reasoning_off_rejected
     models = models or settings.openrouter_model_list
     attempt_timeout = attempt_timeout or settings.assistant_attempt_timeout_seconds
@@ -114,9 +124,17 @@ def complete(
     order = [i for i in range(len(keys)) if not _cooling(i, now)] or list(range(len(keys)))
     attempts = [(index, False) for index in order]
     attempt = 0
+    statuses: list[str] = []
 
     with _client() as client:
-        while attempts:
+        while attempts or passes > 1:
+            if not attempts:
+                passes -= 1
+                if deadline - time.monotonic() < 8:
+                    break
+                time.sleep(RETRY_WAIT_SECONDS)
+                attempts = [(index, False) for index in range(len(keys))]
+                attempt += 1  # start with another model than the first time
             index, is_retry = attempts.pop(0)
             remaining = deadline - time.monotonic()
             if remaining < 3:
@@ -136,12 +154,14 @@ def complete(
                 )
             except httpx.HTTPError as exc:
                 log.warning("assistant: key #%d request failed (%s)", index + 1, type(exc).__name__)
+                statuses.append("timeout" if isinstance(exc, httpx.TimeoutException) else "network")
                 continue
             if response.status_code == 200:
                 content = _content(response)
                 if content:
                     return content
                 log.warning("assistant: key #%d returned no usable answer", index + 1)
+                statuses.append("empty")
                 continue
             if response.status_code == 400 and "reasoning" in body and not is_retry:
                 log.warning("assistant: model refused reasoning settings; retrying without them")
@@ -150,7 +170,8 @@ def complete(
                 continue
             _cool_down(index, response)
             log.warning("assistant: key #%d returned HTTP %d", index + 1, response.status_code)
-    raise AssistantUnavailable
+            statuses.append(str(response.status_code))
+    raise AssistantUnavailable(statuses)
 
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)

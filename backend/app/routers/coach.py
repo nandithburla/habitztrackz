@@ -229,6 +229,8 @@ Set it only when the user says they had the shake.
 - Morning weight ("weight 50.4"): "weight": {"date": "...", "kg": 50.4}.
 - "saved_foods" only when the user asks to remember a food: one item with its usual amount.
 - If nothing is to be logged, "draft" is null.
+- For "how much is left", give the numbers in context.data.left_today as they are. They already count everything \
+logged; the shake counts only once it is in context.data.today. Never do this sum yourself.
 - Never tell the user to skip rice or roti, or to eat less, unless context.data.advice says so.
 """
     + _COMMON
@@ -422,9 +424,12 @@ def _ask(prompt: str, body: CoachRequest, request: Request, image: str | None = 
             max_tokens=3000,
             attempt_timeout=settings.coach_attempt_timeout_seconds,
             total_timeout=settings.coach_total_timeout_seconds,
+            passes=2,
         )
-    except assistant_llm.AssistantUnavailable:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE) from None
+    except assistant_llm.AssistantUnavailable as exc:
+        # HTTP codes only, so a problem with the free models can be told apart from one of ours.
+        tried = {"X-AI-Status": ",".join(exc.statuses)[:100]}
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE, headers=tried) from None
     data = assistant_llm.parse_model_json(raw)
     if data is None:
         if "{" in raw:  # cut-off JSON is no use to the user
