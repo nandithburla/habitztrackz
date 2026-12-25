@@ -50,6 +50,19 @@ data class PlanProfile(
     val activity: String = "MODERATE"
 )
 
+/**
+ * How much each part of the user's 5-part steel mess plate holds when full. The defaults fit the usual 34 × 26 cm
+ * plate: sellers give 5 oz (148 ml) per circle, and by area the rectangles hold about 2 and 4.4 times that.
+ */
+@Serializable
+data class PlateSizes(
+    @SerialName("circle_ml") val circleMl: Int = 150,
+    @SerialName("small_rectangle_ml") val smallMl: Int = 300,
+    @SerialName("large_rectangle_ml") val largeMl: Int = 650
+) {
+    val isValid: Boolean get() = listOf(circleMl, smallMl, largeMl).all { it in 30..3000 }
+}
+
 @Serializable
 data class NutritionPlan(
     val profile: PlanProfile? = null,
@@ -66,6 +79,7 @@ data class NutritionPlan(
     @SerialName("protein_raise_to_g") val proteinRaiseToG: Int = 0,
     val shake: ShakePlan? = null,
     val notes: String = "",
+    val plate: PlateSizes = PlateSizes(),
     /** The last day the user accepted a calorie change; the scale needs time before the next one. */
     @SerialName("adjusted_on") val adjustedOnIso: String = ""
 )

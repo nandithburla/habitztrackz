@@ -1,0 +1,13 @@
+{
+  "summary": "Open your meal photo full screen before you send it, and better amounts for mess plates.",
+  "whats_new": [
+    "Tap your meal photo to see it full screen, before or after sending. Pinch or double-tap to zoom",
+    "Your mess plate: see and change how much each circle and rectangle holds, under Nutrition > Plan"
+  ],
+  "bug_fixes": [
+    "The assistant no longer counts the small rectangle the same as a circle: it holds about twice as much",
+    "Tomato rice, pulao and other rice cooked with oil is no longer counted as plain rice"
+  ],
+  "security": [],
+  "mandatory": false
+}

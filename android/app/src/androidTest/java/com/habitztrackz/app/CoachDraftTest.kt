@@ -1,6 +1,8 @@
 package com.habitztrackz.app
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -8,13 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.habitztrackz.app.data.coach.CoachPlan
 import com.habitztrackz.app.data.coach.NutritionPlan
 import com.habitztrackz.app.data.coach.PlanHabit
+import com.habitztrackz.app.data.coach.PlateSizes
 import com.habitztrackz.app.data.remote.FoodItemDto
 import com.habitztrackz.app.data.remote.MealEntryDto
 import com.habitztrackz.app.data.remote.NutritionDraftDto
@@ -22,9 +28,12 @@ import com.habitztrackz.app.data.remote.WorkoutDraftDto
 import com.habitztrackz.app.data.remote.WorkoutExerciseDto
 import com.habitztrackz.app.data.remote.WorkoutSetDto
 import com.habitztrackz.app.feature.coach.CoachItem
+import com.habitztrackz.app.feature.coach.CoachPhoto
 import com.habitztrackz.app.feature.coach.DraftCard
 import com.habitztrackz.app.feature.coach.DraftState
+import com.habitztrackz.app.feature.coach.PhotoThumbnail
 import com.habitztrackz.app.feature.coach.PlanDialog
+import com.habitztrackz.app.feature.surplus.PlateCard
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -82,6 +91,28 @@ class CoachDraftTest {
         show(CoachItem(1, false, "", nutrition = NutritionDraftDto(), state = DraftState.SAVED, result = listOf("Today: 1,450 / 2,700 kcal"))) {}
         compose.onNodeWithText("Today: 1,450 / 2,700 kcal").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("Save").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun photoOpensFullScreenAndCloses() {
+        val jpeg = java.io.ByteArrayOutputStream().also {
+            Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it)
+        }.toByteArray()
+        compose.setContent { MaterialTheme { PhotoThumbnail(CoachPhoto(jpeg), Modifier.size(72.dp)) } }
+        compose.onNodeWithContentDescription("Meal photo").performClick()
+        compose.onNodeWithContentDescription("Meal photo, full screen").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close photo").performClick()
+        compose.onNodeWithContentDescription("Meal photo, full screen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Meal photo").assertIsDisplayed()
+    }
+
+    @Test
+    fun plateSizesCanBeChanged() {
+        var saved: PlateSizes? = null
+        compose.setContent { MaterialTheme { PlateCard(PlateSizes()) { saved = it } } }
+        compose.onNodeWithText("Small rectangle").performTextReplacement("320")
+        compose.onNodeWithText("Save plate").performClick()
+        assertEquals(PlateSizes(150, 320, 650), saved)
     }
 
     @Test

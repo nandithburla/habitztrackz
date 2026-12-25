@@ -324,6 +324,9 @@ class CoachRepository @Inject constructor(
                 putJsonObject("left_today") {
                     put("calories", plan.calories - total.calories); put("protein_g", plan.proteinG - total.proteinG)
                 }
+                putJsonObject("plate") {
+                    put("circle_ml", plan.plate.circleMl); put("small_rectangle_ml", plan.plate.smallMl); put("large_rectangle_ml", plan.plate.largeMl)
+                }
                 put("advice", NutritionCoach.weekly(plan, weights, today).text)
                 plan.shake?.let { s ->
                     putJsonObject("shake") { put("name", s.name); put("calories", s.calories); put("protein_g", s.proteinG) }

@@ -7,6 +7,7 @@ import com.habitztrackz.app.core.apps.ToolSettings
 import com.habitztrackz.app.data.coach.CoachRepository
 import com.habitztrackz.app.data.coach.MealType
 import com.habitztrackz.app.data.coach.NutritionPlan
+import com.habitztrackz.app.data.coach.PlateSizes
 import com.habitztrackz.app.data.coach.WeeklyAdvice
 import com.habitztrackz.app.data.local.db.HabitzDatabase
 import com.habitztrackz.app.data.local.tools.BodyWeightEntity
@@ -72,6 +73,11 @@ class SurplusViewModel @Inject constructor(
     fun setTargets(calories: Int, proteinG: Int) = viewModelScope.launch {
         if (calories !in 800..8000 || proteinG !in 20..500) return@launch
         coach.updateNutrition { it.withTargets(calories, proteinG) }
+    }
+
+    /** How much each part of the user's plate holds; the assistant works out amounts from it. */
+    fun setPlate(plate: PlateSizes) = viewModelScope.launch {
+        if (plate.isValid) coach.updateNutrition { it.copy(plate = plate) }
     }
 
     /** The user tapped "Change" on the weekly advice. */

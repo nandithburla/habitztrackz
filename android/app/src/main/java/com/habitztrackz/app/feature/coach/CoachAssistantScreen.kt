@@ -2,13 +2,11 @@ package com.habitztrackz.app.feature.coach
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,8 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -167,10 +163,10 @@ fun CoachAssistantScreen(onBack: () -> Unit, viewModel: CoachAssistantViewModel 
             }
             photo?.let { p ->
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PhotoView(p, Modifier.size(64.dp))
+                    PhotoThumbnail(p, Modifier.size(72.dp))
                     IconButton(onClick = { photo = null }) { Icon(Icons.Rounded.Close, contentDescription = "Remove photo") }
                     Text(
-                        "Add what each part is and how much you ate.",
+                        "Tap the photo to see it full screen. Then write what each part is and how much you ate.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -271,7 +267,7 @@ private fun Welcome(app: AppSpace) {
 private fun CoachBubble(item: CoachItem, onSave: (Boolean) -> Unit, onDiscard: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (item.fromUser) Alignment.End else Alignment.Start) {
-        item.photo?.let { PhotoView(it, Modifier.size(180.dp).padding(bottom = 6.dp)) }
+        item.photo?.let { PhotoThumbnail(it, Modifier.padding(bottom = 6.dp).size(180.dp)) }
         Box(
             Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(
                 when {
@@ -417,14 +413,6 @@ private fun WorkoutDraftView(draft: WorkoutDraftDto) {
         }
     }
     if (draft.note.isNotBlank()) Text("Note: ${draft.note}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-}
-
-@Composable
-private fun PhotoView(photo: CoachPhoto, modifier: Modifier) {
-    val bitmap = remember(photo) { BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.size)?.asImageBitmap() }
-    if (bitmap != null) {
-        Image(bitmap, contentDescription = "Meal photo", contentScale = ContentScale.Crop, modifier = modifier.clip(RoundedCornerShape(12.dp)))
-    }
 }
 
 @Composable

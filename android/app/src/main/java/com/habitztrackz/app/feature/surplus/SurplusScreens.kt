@@ -68,6 +68,7 @@ import com.habitztrackz.app.data.coach.FoodTotals
 import com.habitztrackz.app.data.coach.MealType
 import com.habitztrackz.app.data.coach.NutritionCoach
 import com.habitztrackz.app.data.coach.NutritionPlan
+import com.habitztrackz.app.data.coach.PlateSizes
 import com.habitztrackz.app.data.coach.ShakePlan
 import com.habitztrackz.app.data.coach.totals
 import com.habitztrackz.app.data.local.tools.FoodLogEntity
@@ -404,6 +405,7 @@ fun SurplusPlanScreen(onOpenSettings: () -> Unit, viewModel: SurplusViewModel = 
                         TextButton(onClick = importPlan) { Text("Import my plan") }
                     }
             }
+            own?.let { o -> item { PlateCard(o.plate, viewModel::setPlate) } }
             item {
                 HabitzCard {
                     Text("About you", style = MaterialTheme.typography.titleMedium)
@@ -544,6 +546,34 @@ private fun OwnTargetsCard(own: NutritionPlan, onSave: (Int, Int) -> Unit, onUse
             TextButton(onClick = onImport) { Text("Import again") }
             TextButton(onClick = onUseCalculated) { Text("Use calculated") }
         }
+    }
+}
+
+/** Sizes of the mess plate's parts, used by the assistant for photos. */
+@Composable
+fun PlateCard(plate: PlateSizes, onSave: (PlateSizes) -> Unit) {
+    var circle by remember(plate) { mutableStateOf(plate.circleMl.toString()) }
+    var small by remember(plate) { mutableStateOf(plate.smallMl.toString()) }
+    var large by remember(plate) { mutableStateOf(plate.largeMl.toString()) }
+    val edited = PlateSizes(circle.toIntOrNull() ?: 0, small.toIntOrNull() ?: 0, large.toIntOrNull() ?: 0)
+    HabitzCard {
+        Text("Your mess plate", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "How much each part holds when full. The assistant uses this for your photos.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        NumberField(circle, { circle = it }, "Each circle", Modifier.fillMaxWidth(), decimal = false, suffix = "ml")
+        NumberField(small, { small = it }, "Small rectangle", Modifier.fillMaxWidth(), decimal = false, suffix = "ml")
+        NumberField(large, { large = it }, "Large rectangle", Modifier.fillMaxWidth(), decimal = false, suffix = "ml")
+        Text(
+            "To check a part, fill it with water and pour that into a measuring cup or bottle.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        if (edited != plate) Button(onClick = { onSave(edited) }, enabled = edited.isValid) { Text("Save plate") }
     }
 }
 

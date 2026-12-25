@@ -6,6 +6,7 @@ import com.habitztrackz.app.data.coach.FoodTotals
 import com.habitztrackz.app.data.coach.MealType
 import com.habitztrackz.app.data.coach.NutritionCoach
 import com.habitztrackz.app.data.coach.NutritionPlan
+import com.habitztrackz.app.data.coach.PlateSizes
 import com.habitztrackz.app.data.local.tools.BodyWeightEntity
 import com.habitztrackz.app.data.local.tools.SurplusProfileEntity
 import com.habitztrackz.app.data.local.tools.WorkoutExerciseEntity
@@ -103,6 +104,9 @@ class CoachTest {
         val p = CoachPlan.parse(json, text)
         assertEquals(440, p.nutrition!!.shake!!.calories)
         assertEquals(25.0, p.nutrition!!.shake!!.proteinG, 0.0)
+        // Plans saved before v1.5.1 have no plate; they get the usual sizes.
+        assertEquals(PlateSizes(150, 300, 650), p.nutrition!!.plate)
+        assertFalse(PlateSizes(0, 300, 650).isValid)
         // Restored backups must not point at another habit that got the same id.
         assertNull(CoachPlan.parse(json, CoachPlan.withoutHabitIds(json, text)).habits.single().habitId)
         listOf("hello", "{}", """{"format":"other"}""", text.replace("2500", "25"), text.replace("\"version\":1", "\"version\":2")).forEach { bad ->
