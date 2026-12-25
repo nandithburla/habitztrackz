@@ -44,6 +44,8 @@ data class CoachItem(
     val existingSessionId: Long? = null,
     /** The saved entry this draft corrects. */
     val replacesItemId: Long? = null,
+    /** A meal saved earlier in this chat; the user chooses between adding to it and replacing it. */
+    val mayReplaceItemId: Long? = null,
     /** Totals, records and tips after saving. */
     val result: List<String> = emptyList(),
     val isError: Boolean = false
@@ -114,20 +116,32 @@ class CoachAssistantViewModel @Inject constructor(
     private suspend fun addNutrition(reply: String, answer: NutritionDraftDto?) {
         if (answer == null) return add(CoachItem(ids.incrementAndGet(), fromUser = false, text = reply))
         val keys = Corrections.mealKeys(answer)
-        val base = Corrections.base(items.value, answer.replacesLast) { i -> i.nutrition?.let { d -> Corrections.mealKeys(d).any { it in keys } } == true }
+        fun overlaps(i: CoachItem) = i.nutrition?.let { d -> Corrections.mealKeys(d).any { it in keys } } == true
+        val base = Corrections.base(items.value, answer.replacesLast, ::overlaps)
         val old = base?.nutrition
         val draft = if (old != null) Corrections.merge(old, answer) else answer
         val replaces = Corrections.savedIdBehind(base)
-        val hints = if (replaces == null) coach.alreadyLogged(draft) else removedHint(old?.let { Corrections.removed(it, draft) })
+        // The assistant doesn't always say when it corrects something, so the user is asked.
+        val maybe = if (replaces == null) Corrections.alreadySaved(items.value, ::overlaps)?.id else null
+        val hints = when {
+            replaces != null -> removedHint(old?.let { Corrections.removed(it, draft) })
+            maybe != null -> emptyList()
+            else -> coach.alreadyLogged(draft)
+        }
         add(
-            CoachItem(ids.incrementAndGet(), fromUser = false, text = reply, nutrition = draft, hints = hints, replacesItemId = replaces, state = DraftState.OPEN),
+            CoachItem(
+                ids.incrementAndGet(), fromUser = false, text = reply, nutrition = draft, hints = hints,
+                replacesItemId = replaces, mayReplaceItemId = maybe, state = DraftState.OPEN
+            ),
             closes = base
         )
     }
 
     private suspend fun addWorkout(reply: String, answer: WorkoutDraftDto?) {
         if (answer == null) return add(CoachItem(ids.incrementAndGet(), fromUser = false, text = reply))
-        val base = Corrections.base(items.value, answer.replacesLast) { it.workout?.date == answer.date && it.workout.day == answer.day }
+        fun overlaps(i: CoachItem) = i.workout?.date == answer.date && i.workout.day == answer.day
+        // The same workout on the same day is one workout, also when the assistant doesn't say so.
+        val base = Corrections.base(items.value, answer.replacesLast, ::overlaps) ?: Corrections.alreadySaved(items.value, ::overlaps)
         val old = base?.workout
         val draft = if (old != null) Corrections.merge(old, answer) else answer
         val replaces = Corrections.savedIdBehind(base)
@@ -149,7 +163,7 @@ class CoachAssistantViewModel @Inject constructor(
         list.map { if (it.id == closes?.id && it.state == DraftState.OPEN) it.copy(state = DraftState.CLOSED) else it } + item
     }
 
-    /** Saves the draft of [itemId]. [replaceExisting]: also remove the workout already logged that day. */
+    /** Saves the draft of [itemId]. [replaceExisting]: instead of the same workout or meal that is already saved. */
     fun save(itemId: Long, replaceExisting: Boolean = false) {
         val item = items.value.firstOrNull { it.id == itemId && it.state == DraftState.OPEN } ?: return
         change(itemId) { it.copy(state = DraftState.SAVING) }
@@ -159,7 +173,11 @@ class CoachAssistantViewModel @Inject constructor(
                     val old = item.replacesItemId?.let { savedWorkouts[it]?.sessionId } ?: item.existingSessionId.takeIf { replaceExisting }
                     coach.saveWorkout(item.workout, old).also { savedWorkouts[itemId] = it }.lines
                 } else {
-                    coach.saveNutrition(item.nutrition!!, item.replacesItemId?.let { savedNutrition[it] }).also { savedNutrition[itemId] = it }.lines
+                    val oldId = item.replacesItemId ?: item.mayReplaceItemId.takeIf { replaceExisting }
+                    val old = items.value.firstOrNull { it.id == item.mayReplaceItemId }?.nutrition.takeIf { replaceExisting }
+                    val draft = if (old != null) Corrections.merge(old, item.nutrition!!) else item.nutrition!!
+                    change(itemId) { it.copy(nutrition = draft) }
+                    coach.saveNutrition(draft, oldId?.let { savedNutrition[it] }).also { savedNutrition[itemId] = it }.lines
                 }
             }.getOrNull()
             if (lines == null) {
@@ -168,7 +186,7 @@ class CoachAssistantViewModel @Inject constructor(
             } else {
                 change(itemId) { it.copy(state = DraftState.SAVED, result = lines) }
                 // What it corrected no longer exists.
-                item.replacesItemId?.let { old -> change(old) { it.copy(state = DraftState.CLOSED) } }
+                (item.replacesItemId ?: item.mayReplaceItemId.takeIf { replaceExisting })?.let { old -> change(old) { it.copy(state = DraftState.CLOSED) } }
             }
         }
     }

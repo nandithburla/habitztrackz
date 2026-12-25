@@ -67,6 +67,17 @@ class CoachDraftTest {
     }
 
     @Test
+    fun mealSavedBeforeCanBeAddedToOrReplaced() {
+        var replace: Boolean? = null
+        val lunch = MealEntryDto("2026-12-21", "LUNCH", listOf(FoodItemDto("Roti", "3", 300.0, 9.0)))
+        show(CoachItem(2, false, "", nutrition = NutritionDraftDto(meals = listOf(lunch)), mayReplaceItemId = 1, state = DraftState.OPEN)) { replace = it }
+        compose.onNodeWithText("Add").performScrollTo().performClick()
+        assertEquals(false, replace)
+        compose.onNodeWithText("Replace").performScrollTo().performClick()
+        assertEquals(true, replace)
+    }
+
+    @Test
     fun savedDraftCannotBeSavedAgain() {
         show(CoachItem(1, false, "", nutrition = NutritionDraftDto(), state = DraftState.SAVED, result = listOf("Today: 1,450 / 2,700 kcal"))) {}
         compose.onNodeWithText("Today: 1,450 / 2,700 kcal").assertIsDisplayed()

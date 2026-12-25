@@ -132,6 +132,7 @@ class CoachTest {
         assertEquals(1L, Corrections.savedIdBehind(base(listOf(breakfast), "BREAKFAST", last = true)))
         // The same meal again without "replaces" adds to it; the card says so.
         assertNull(base(listOf(breakfast), "BREAKFAST", last = false))
+        assertEquals(1L, Corrections.alreadySaved(listOf(breakfast, lunch)) { true }?.id)
         // Correcting a correction still replaces the entry that was saved first.
         assertEquals(1L, Corrections.savedIdBehind(item(3, meals("BREAKFAST" to 400.0), DraftState.OPEN, replaces = 1)))
         assertNull(base(listOf(item(4, meals("LUNCH" to 1.0), DraftState.CLOSED)), "LUNCH", last = true))
@@ -156,7 +157,11 @@ class CoachTest {
         val old = workout("Lat pulldown" to 12, "Hammer curl" to 5)
         val fixed = Corrections.merge(old, workout("hammer curl" to 8))
         assertEquals(listOf(12, 8), fixed.exercises.map { it.sets.single().reps })
-        assertEquals(listOf("Lat pulldown"), Corrections.removed(old, Corrections.merge(old, workout("Hammer curl" to 8, "Face pull" to 15))))
+        // "Also did face pulls" adds; a full new version replaces, and the card names what goes.
+        val more = workout("Face pull" to 15)
+        assertEquals(listOf("Lat pulldown", "Hammer curl", "Face pull"), Corrections.merge(old, more).exercises.map { it.name })
+        val full = workout("Hammer curl" to 8, "Face pull" to 15).copy(replacesLast = true)
+        assertEquals(listOf("Lat pulldown"), Corrections.removed(old, Corrections.merge(old, full)))
     }
 
     // ---------------------------------------------------------------- workouts

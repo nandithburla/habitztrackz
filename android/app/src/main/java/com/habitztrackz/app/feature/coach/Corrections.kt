@@ -19,6 +19,10 @@ object Corrections {
         items.lastOrNull { it.hasDraft && it.state == DraftState.OPEN && overlaps(it) }
             ?: if (replacesLast) items.lastOrNull { it.hasDraft && it.state != DraftState.CLOSED } else null
 
+    /** The newest entry saved in this chat that [overlaps]. */
+    fun alreadySaved(items: List<CoachItem>, overlaps: (CoachItem) -> Boolean): CoachItem? =
+        items.lastOrNull { it.hasDraft && it.state == DraftState.SAVED && overlaps(it) }
+
     /** The saved entry to remove when the correction of [base] is saved. */
     fun savedIdBehind(base: CoachItem?): Long? = when (base?.state) {
         null, DraftState.CLOSED -> null
@@ -42,11 +46,15 @@ object Corrections {
         )
     }
 
-    /** When [new] only touches exercises of [old], the other exercises stay in the draft, in their old order. */
+    /**
+     * When [new] only touches exercises of [old], the other exercises stay in the draft, in their old order. New
+     * exercises are added to them ("also did face pulls"), unless [new] says it replaces the old draft.
+     */
     fun merge(old: WorkoutDraftDto, new: WorkoutDraftDto): WorkoutDraftDto {
         fun find(name: String, w: WorkoutDraftDto) = w.exercises.firstOrNull { WorkoutMath.sameExercise(it.name, name) }
-        if (new.exercises.any { find(it.name, old) == null }) return new
-        return new.copy(exercises = old.exercises.map { find(it.name, new) ?: it }, note = new.note.ifBlank { old.note })
+        val added = new.exercises.filter { find(it.name, old) == null }
+        if (added.isNotEmpty() && new.replacesLast) return new
+        return new.copy(exercises = old.exercises.map { find(it.name, new) ?: it } + added, note = new.note.ifBlank { old.note })
     }
 
     /** Names of what is in [old] but no longer in [new], to warn the user. */

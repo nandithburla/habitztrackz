@@ -313,10 +313,11 @@ fun DraftCard(item: CoachItem, onSave: (Boolean) -> Unit, onDiscard: () -> Unit)
         when (item.state) {
             DraftState.OPEN -> {
                 Spacer(Modifier.height(10.dp))
-                if (item.existingSessionId != null) {
-                    Text("You already logged this workout on that day.", style = MaterialTheme.typography.bodySmall, color = muted)
+                if (item.existingSessionId != null || item.mayReplaceItemId != null) {
+                    val meal = item.mayReplaceItemId != null
+                    Text(if (meal) "You already saved this meal. Is this more food, or a correction?" else "You already logged this workout on that day.", style = MaterialTheme.typography.bodySmall, color = muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { onSave(false) }, modifier = Modifier.weight(1f)) { Text("Keep both") }
+                        OutlinedButton(onClick = { onSave(false) }, modifier = Modifier.weight(1f)) { Text(if (meal) "Add" else "Keep both") }
                         Button(
                             onClick = { onSave(true) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = accent)
                         ) { Text("Replace") }
