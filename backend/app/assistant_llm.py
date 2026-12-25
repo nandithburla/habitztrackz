@@ -77,15 +77,14 @@ def _content(response: httpx.Response) -> str | None:
 _reasoning_off_rejected = False
 
 
-def _body(messages: list[dict], attempt: int) -> dict:
-    models = settings.openrouter_model_list
+def _body(messages: list[dict], attempt: int, models: list[str], max_tokens: int) -> dict:
     # Each retry starts with a different model, so one slow or overloaded model does not delay every attempt.
     shift = attempt % len(models) if models else 0
     body = {
         "models": models[shift:] + models[:shift],
         "messages": messages,
         "temperature": 0.2,
-        "max_tokens": 400,
+        "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
     }
     if not _reasoning_off_rejected:
@@ -94,13 +93,23 @@ def _body(messages: list[dict], attempt: int) -> dict:
     return body
 
 
-def complete(messages: list[dict]) -> str:
+def complete(
+    messages: list[dict],
+    *,
+    models: list[str] | None = None,
+    max_tokens: int = 400,
+    attempt_timeout: float | None = None,
+    total_timeout: float | None = None,
+) -> str:
     """Return the model's raw text answer, trying each key in order."""
     global _reasoning_off_rejected
+    models = models or settings.openrouter_model_list
+    attempt_timeout = attempt_timeout or settings.assistant_attempt_timeout_seconds
+    total_timeout = total_timeout or settings.assistant_total_timeout_seconds
     keys = settings.openrouter_keys
     if not keys:
         raise AssistantNotConfigured
-    deadline = time.monotonic() + settings.assistant_total_timeout_seconds
+    deadline = time.monotonic() + total_timeout
     now = time.monotonic()
     order = [i for i in range(len(keys)) if not _cooling(i, now)] or list(range(len(keys)))
     attempts = [(index, False) for index in order]
@@ -112,7 +121,7 @@ def complete(messages: list[dict]) -> str:
             remaining = deadline - time.monotonic()
             if remaining < 3:
                 break
-            body = _body(messages, attempt)
+            body = _body(messages, attempt, models, max_tokens)
             attempt += 1
             try:
                 response = client.post(
@@ -123,7 +132,7 @@ def complete(messages: list[dict]) -> str:
                         "HTTP-Referer": settings.assistant_referer,
                         "X-Title": "HabitzTrackz",
                     },
-                    timeout=min(settings.assistant_attempt_timeout_seconds, remaining),
+                    timeout=min(attempt_timeout, remaining),
                 )
             except httpx.HTTPError as exc:
                 log.warning("assistant: key #%d request failed (%s)", index + 1, type(exc).__name__)

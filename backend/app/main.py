@@ -12,10 +12,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.database import get_db
-from app.routers import assistant, challenges, updates
+from app.routers import assistant, challenges, coach, updates
 from app.security import rate_limit
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("habitztrackz.api")
@@ -25,7 +25,8 @@ app = FastAPI(
     version=APP_VERSION,
     description=(
         "Privacy-minimal backend for optional HabitzTrackz features: social challenges and the AI assistant. "
-        "Habit history, journals and photos never touch this server; nothing sent to the assistant is stored."
+        "Habit history, journals and journal photos never touch this server; nothing sent to the assistants "
+        "(messages, meal photos) is stored."
     ),
     # Interactive docs are disabled in production to reduce attack surface.
     docs_url=None if settings.is_production else "/docs",
@@ -106,6 +107,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 app.include_router(challenges.router, dependencies=[Depends(rate_limit("default", "rate_limit_default"))])
 app.include_router(updates.router)
 app.include_router(assistant.router)
+app.include_router(coach.router)
 
 
 @app.get("/health", tags=["Health"])

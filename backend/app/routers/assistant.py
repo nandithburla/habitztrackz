@@ -131,7 +131,7 @@ Action formats:
 UNAVAILABLE = "The assistant is busy right now. Please try again in a minute."
 
 
-def _daily_limits(request: Request) -> None:
+def daily_limits(request: Request) -> None:
     if not settings.rate_limit_enabled:
         return
     day = 24 * 60 * 60
@@ -155,7 +155,7 @@ def assistant_status():
 def chat(body: ChatRequest, request: Request) -> ChatResponse:
     if not settings.openrouter_keys:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The assistant is not set up on this server.")
-    _daily_limits(request)
+    daily_limits(request)
 
     context = {"now": body.context.now, "habits": [h.model_dump() for h in body.context.habits]}
     messages = [
