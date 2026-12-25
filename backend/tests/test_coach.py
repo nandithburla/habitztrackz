@@ -141,3 +141,58 @@ def test_dates_are_never_in_the_future():
     assert _clean_date("nonsense", today) == "2027-01-03"
     assert _clean_date("2019-05-01", today) == "2027-01-03"
     assert _clean_date("2027-01-03T10:00", today) == "2027-01-03"
+
+
+def test_sides_and_drop_sets_the_model_split_up(client, openrouter):  # noqa: F811
+    """What the live model really answered: sides as two sets and the drop set as its own exercise."""
+    draft = {
+        "date": "2026-12-21",
+        "day": "pull",
+        "exercises": [
+            {
+                "name": "Tbar",
+                "sets": [
+                    {"set": 1, "weight": "20kg", "reps": 12, "side": "R"},
+                    {"set": 2, "weight": "20kg", "reps": 9, "side": "L"},
+                    {"set": 3, "weight": "20kg", "reps": 10, "side": "R"},
+                    {"set": 4, "weight": "20kg", "reps": 8, "side": "L"},
+                ],
+            },
+            {"name": "hammer curls", "sets": [{"set": 1, "weight": 7.5, "reps": 12, "side": None}]},
+            {
+                "name": "Drop set",
+                "extra": True,
+                "sets": [{"set": 1, "weight": "7.5kg", "reps": 5}, {"set": 2, "weight": "5kg", "reps": 6}],
+            },
+            {"name": "Farmer walk", "sets": [{"set": 1, "reps": 40}]},
+        ],
+    }
+    split = [
+        {"day": "Pull", "exercises": [{"name": "Lat pulldown"}, {"name": "Hammer curl"}]},
+        {"day": "Upper", "exercises": [{"name": "Chest-supported row / T-bar row"}]},
+    ]
+    openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Check this.", "draft": draft})]
+    out = _post(client, "workout", data={"split": split}).json()["draft"]["exercises"]
+    assert [(e["name"], e["extra"]) for e in out] == [
+        ("Chest-supported row / T-bar row", True),
+        ("Hammer curl", False),
+        ("Farmer walk", True),
+    ]
+    assert [(r["set"], r["side"]) for r in out[0]["sets"]] == [(1, "R"), (1, "L"), (2, "R"), (2, "L")]
+    assert [(r["set"], r["weight"], r["reps"], r["drop"]) for r in out[1]["sets"]] == [
+        (1, "7.5", 12, False),
+        (2, "7.5kg", 5, False),
+        (2, "5kg", 6, True),
+    ]
+
+
+def test_loose_types_are_accepted(client, openrouter):  # noqa: F811
+    draft = {
+        "meals": [{"meal": "lunch", "items": [{"name": "Dal", "amount": 1, "calories": "~120 kcal", "fat_g": None}]}],
+        "saved_foods": None,
+        "photo_check": None,
+        "replaces_last": None,
+    }
+    openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Check this.", "draft": draft})]
+    meal = _post(client, "nutrition").json()["draft"]["meals"][0]
+    assert (meal["date"], meal["meal"], meal["items"][0]["calories"]) == ("2026-12-25", "LUNCH", 120)

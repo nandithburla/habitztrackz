@@ -34,3 +34,6 @@ Thumbs.db
 
 # Neon CLI local link state (neon init)
 .neon
+
+# Personal plan files (targets, split, habits): imported on the phone, never committed
+/private/
