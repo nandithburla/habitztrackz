@@ -119,7 +119,16 @@ def test_bad_drafts_are_never_passed_on(client, openrouter):  # noqa: F811
 
 def test_cut_off_answer_is_an_error(client, openrouter):  # noqa: F811
     openrouter.responses[KEYS[0]] = [_openrouter_ok('{"reply": "Please check", "draft": {"meals": [')]
-    assert _post(client, "nutrition").status_code == 502
+    r = _post(client, "nutrition")
+    assert (r.status_code, r.headers["X-AI-Status"]) == (502, "broken-json")
+    # It asked again, starting with another model.
+    assert [b["models"][0] for b in openrouter.bodies] == settings.openrouter_model_list[:2]
+
+
+def test_broken_answer_is_asked_again(client, openrouter):  # noqa: F811
+    good = _openrouter_ok({"reply": "Check.", "draft": LUNCH})
+    openrouter.responses[KEYS[0]] = [_openrouter_ok('{"reply": "Please'), good]
+    assert _post(client, "nutrition").json()["draft"]["meals"][0]["meal"] == "LUNCH"
 
 
 def test_busy_models_get_a_second_round(client, openrouter, monkeypatch):  # noqa: F811

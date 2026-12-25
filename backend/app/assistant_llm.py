@@ -186,5 +186,8 @@ def parse_model_json(text: str) -> dict | None:
     try:
         data = json.loads(text[start : end + 1])
     except ValueError:
-        return None
+        try:  # a complete object followed by more text or a second object
+            data, _ = json.JSONDecoder().raw_decode(text, start)
+        except ValueError:
+            return None
     return data if isinstance(data, dict) else None

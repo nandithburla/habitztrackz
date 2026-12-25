@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     assistant_attempt_timeout_seconds: float = 15.0
     assistant_total_timeout_seconds: float = 40.0
     # Meals and workouts give longer answers than habits, so they get more time.
-    coach_attempt_timeout_seconds: float = 40.0
+    coach_attempt_timeout_seconds: float = 30.0
     coach_total_timeout_seconds: float = 75.0
     # Abuse protection: the endpoint is public, so it must not become a free proxy for someone's keys.
     rate_limit_assistant: int = 12  # per client IP per rate_limit_window_seconds

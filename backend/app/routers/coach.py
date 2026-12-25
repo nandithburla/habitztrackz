@@ -11,6 +11,7 @@ import difflib
 import json
 import logging
 import re
+import time
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
@@ -417,25 +418,32 @@ def _ask(prompt: str, body: CoachRequest, request: Request, image: str | None = 
             {"type": "text", "text": messages[-1]["content"]},
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image}},
         ]
-    try:
-        raw = assistant_llm.complete(
-            messages,
-            models=settings.openrouter_vision_model_list if image else None,
-            max_tokens=3000,
-            attempt_timeout=settings.coach_attempt_timeout_seconds,
-            total_timeout=settings.coach_total_timeout_seconds,
-            passes=2,
-        )
-    except assistant_llm.AssistantUnavailable as exc:
-        # HTTP codes only, so a problem with the free models can be told apart from one of ours.
-        tried = {"X-AI-Status": ",".join(exc.statuses)[:100]}
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE, headers=tried) from None
-    data = assistant_llm.parse_model_json(raw)
-    if data is None:
-        if "{" in raw:  # cut-off JSON is no use to the user
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE)
-        return raw
-    return data
+    models = settings.openrouter_vision_model_list if image else settings.openrouter_model_list
+    deadline = time.monotonic() + settings.coach_total_timeout_seconds
+    for last_try in (False, True):
+        try:
+            raw = assistant_llm.complete(
+                messages,
+                models=models,
+                max_tokens=3000,
+                attempt_timeout=settings.coach_attempt_timeout_seconds,
+                total_timeout=deadline - time.monotonic(),
+                passes=2,
+            )
+        except assistant_llm.AssistantUnavailable as exc:
+            # HTTP codes only, so a problem with the free models can be told apart from one of ours.
+            tried = {"X-AI-Status": ",".join(exc.statuses)[:100]}
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE, headers=tried) from None
+        data = assistant_llm.parse_model_json(raw)
+        if data is not None:
+            return data
+        if "{" not in raw:
+            return raw  # a plain sentence is still an answer
+        log.warning("broken JSON from the model (%d characters)", len(raw))
+        if last_try or deadline - time.monotonic() < 10:
+            break
+        models = [*models[1:], models[0]]
+    raise HTTPException(status.HTTP_502_BAD_GATEWAY, UNAVAILABLE, headers={"X-AI-Status": "broken-json"})
 
 
 UNREADABLE = "I couldn't read that properly. Please send it again, with the amounts a bit clearer."
