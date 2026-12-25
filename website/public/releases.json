@@ -1,35 +1,52 @@
 {
   "repository": "nandithburla/habitztrackz",
   "latest": {
-    "version_name": "1.5.0",
-    "version_code": 1005000,
+    "version_name": "1.5.1",
+    "version_code": 1005001,
     "release_date": "2026-12-25",
-    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.5.0/HabitzTrackz-v1.5.0.apk",
-    "apk_size_bytes": 8358564,
-    "sha256": "69b42b15f9cdd124cf0b88d6ebe344d683d248639aad4fbaf94b1bad637e0a91",
+    "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.5.1/HabitzTrackz-v1.5.1.apk",
+    "apk_size_bytes": 8374952,
+    "sha256": "0985f605cae1249c5750c1938ad12736a7198e06fc39659dca58c6298943951b",
     "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
     "min_sdk": 28,
     "mandatory": false,
     "notes": {
-      "summary": "Nutrition and Workout now have their own AI assistants: send a photo of your plate or paste your gym notes, check the result and save.",
+      "summary": "Open your meal photo full screen before you send it, and better amounts for mess plates.",
       "whats_new": [
-        "\"Surplus calculator\" is now called Nutrition",
-        "Nutrition assistant: send a meal photo, a menu or text and get calories, protein, carbs and fat. It tells you when the photo doesn't match the amounts you wrote",
-        "Workout assistant: paste your gym notes and it turns them into clean sets, including left / right sides and drop sets",
-        "Nothing is saved until you check it and tap Save",
-        "Import your own plan file: daily targets, shake, workout split and habits",
-        "Log your daily shake with one tap, whole or half",
-        "Food is grouped by meal, with carbs and fat totals",
-        "Weekly weight check that suggests a new calorie target when you need one. You decide",
-        "Workout: sets per muscle this week, exercises ready for more weight, and machine weights in tiles",
-        "Linked habits are ticked for you from your food, weight and workout logs",
-        "Optional evening reminders when you're short on food or a meal isn't logged"
+        "Tap your meal photo to see it full screen, before or after sending. Pinch or double-tap to zoom",
+        "Your mess plate: see and change how much each circle and rectangle holds, under Nutrition > Plan"
       ],
-      "bug_fixes": [],
+      "bug_fixes": [
+        "The assistant no longer counts the small rectangle the same as a circle: it holds about twice as much",
+        "Tomato rice, pulao and other rice cooked with oil is no longer counted as plain rice"
+      ],
       "security": []
     }
   },
   "releases": [
+    {
+      "version_name": "1.5.1",
+      "version_code": 1005001,
+      "release_date": "2026-12-25",
+      "apk_url": "https://github.com/nandithburla/habitztrackz/releases/download/v1.5.1/HabitzTrackz-v1.5.1.apk",
+      "apk_size_bytes": 8374952,
+      "sha256": "0985f605cae1249c5750c1938ad12736a7198e06fc39659dca58c6298943951b",
+      "signing_cert_sha256": "cc1283ddff185ee70f4f9831fb868985f2c556f28f7d14dd86c2aea203354f8e",
+      "min_sdk": 28,
+      "mandatory": false,
+      "notes": {
+        "summary": "Open your meal photo full screen before you send it, and better amounts for mess plates.",
+        "whats_new": [
+          "Tap your meal photo to see it full screen, before or after sending. Pinch or double-tap to zoom",
+          "Your mess plate: see and change how much each circle and rectangle holds, under Nutrition > Plan"
+        ],
+        "bug_fixes": [
+          "The assistant no longer counts the small rectangle the same as a circle: it holds about twice as much",
+          "Tomato rice, pulao and other rice cooked with oil is no longer counted as plain rice"
+        ],
+        "security": []
+      }
+    },
     {
       "version_name": "1.5.0",
       "version_code": 1005000,
