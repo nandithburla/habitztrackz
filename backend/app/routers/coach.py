@@ -221,6 +221,15 @@ food. "estimated" is false only when the numbers come from the notes, a label or
 - Fill in carbs_g and fat_g with sensible estimates that fit the calories (4 kcal per g protein and carbs, 9 per g fat).
 - Words beat the photo: counts and servings the user writes are exact. Use the photo for how full each part is. \
 Subtract leftovers the user mentions.
+- A steel mess plate with 5 parts (3 circles in a row, a small and a large rectangle) holds, filled to the top: each \
+circle PLATE_CIRCLE ml, small rectangle PLATE_SMALL ml, large rectangle PLATE_LARGE ml. These sizes replace any \
+section size in the notes. The parts are NOT the same size, so never give them the same amount. Values per "bowl" are \
+for 150 ml. Liquids and curries: ml in that part = its size x how full it is, and the numbers are the bowl's times \
+ml / 150. \
+Example: a full small rectangle of sambar at 300 ml is 2 bowls, so 200 kcal and 8 g protein, amount "small rectangle, \
+300 ml". Write the part and the ml in "amount". Rice and other dry food go by the grams in the notes, not by ml.
+- Rice cooked with oil or masala (tomato, lemon, jeera, pulao, biryani, fried) is about 1.6 kcal per g, more than \
+plain rice.
 - With a photo, "photo_check" is one short sentence saying if the photo matches the amounts the user wrote, or \
 what looks different. Without a photo it is "".
 - The user's daily shake (context.data.shake) is logged only through "shake", never inside "meals": {"date": "...", \
@@ -233,7 +242,7 @@ Set it only when the user says they had the shake.
 - For "how much is left", give the numbers in context.data.left_today as they are. They already count everything \
 logged; the shake counts only once it is in context.data.today. Never do this sum yourself.
 - Never tell the user to skip rice or roti, or to eat less, unless context.data.advice says so.
-"""
+"""  # noqa: S608  (a prompt, not SQL)
     + _COMMON
 )
 
@@ -271,6 +280,24 @@ training abs or forearms every day.
 
 
 # ---------------------------------------------------------------- helpers
+
+# Typical Indian mess plate, about 34 x 26 cm; the app sends the user's own sizes when they have a plan.
+_PLATE = {"circle_ml": 150, "small_rectangle_ml": 300, "large_rectangle_ml": 650}
+
+
+def _nutrition_prompt(plate: Any) -> str:
+    """The prompt with the plate sizes filled in; anything that is not a sensible size is ignored."""
+    own = plate if isinstance(plate, dict) else {}
+    size = {}
+    for key, usual in _PLATE.items():
+        value = own.get(key)
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and 30 <= value <= 3000
+        size[key] = round(value) if ok else usual
+    return (
+        NUTRITION_PROMPT.replace("PLATE_CIRCLE", str(size["circle_ml"]))
+        .replace("PLATE_SMALL", str(size["small_rectangle_ml"]))
+        .replace("PLATE_LARGE", str(size["large_rectangle_ml"]))
+    )
 
 
 def _clean_date(value: str, today: date) -> str:
@@ -495,7 +522,7 @@ def _reply_text(data: dict, fallback: str) -> str:
     dependencies=[Depends(rate_limit("assistant", "rate_limit_assistant"))],
 )
 def nutrition(body: NutritionRequest, request: Request, response: Response) -> NutritionResponse:
-    data = _ask(NUTRITION_PROMPT, body, request, body.image_jpeg_base64)
+    data = _ask(_nutrition_prompt(body.context.data.get("plate")), body, request, body.image_jpeg_base64)
     if isinstance(data, str):
         return NutritionResponse(reply=data[:1000])
     raw_draft = _draft_of(data, "meals")

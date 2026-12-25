@@ -288,3 +288,17 @@ def test_same_food_in_two_named_meals_is_kept(client, openrouter):  # noqa: F811
     openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Ok", "draft": {"meals": meals}})]
     out = _post(client, "nutrition", text="breakfast 2 roti, lunch 2 roti").json()["draft"]
     assert [m["meal"] for m in out["meals"]] == ["BREAKFAST", "LUNCH"]
+
+
+def test_plate_sizes_reach_the_model(client, openrouter):  # noqa: F811
+    openrouter.responses[KEYS[0]] = [_openrouter_ok({"reply": "Ok", "draft": None})]
+    _post(client, "nutrition")
+    _post(
+        client,
+        "nutrition",
+        data={"plate": {"circle_ml": 180, "small_rectangle_ml": "ignore this", "large_rectangle_ml": 9e9}},
+    )
+    usual, own = (b["messages"][0]["content"] for b in openrouter.bodies)
+    assert "circle 150 ml, small rectangle 300 ml, large rectangle 650 ml" in usual
+    assert "circle 180 ml, small rectangle 300 ml, large rectangle 650 ml" in own
+    assert "PLATE_" not in usual + own
